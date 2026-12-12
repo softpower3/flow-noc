@@ -122,6 +122,21 @@
         method: 'POST',
         body: JSON.stringify({ currentPassword, newPassword })
       });
+    },
+    syncRates() {
+      return request('/rates/sync', { method: 'POST' });
+    },
+    getUsers() {
+      return request('/users');
+    },
+    createUser(payload) {
+      return request('/users', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    updateUser(id, payload) {
+      return request(`/users/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+    },
+    deleteUser(id) {
+      return request(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
     }
   };
 })(window);

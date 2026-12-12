@@ -1,8 +1,9 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { db, addEventLog } = require('../db');
-const { signToken, requireAuth } = require('../middleware/auth');
+const { signToken, requireAuth, requireRole } = require('../middleware/auth');
 const mikrotik = require('../mikrotik');
+const { syncAllRates, fetchBcvRate, fetchUsdtRate } = require('../services/rates');
 
 const router = express.Router();
 
@@ -13,6 +14,10 @@ function mapIspRow(row) {
     phone: row.phone,
     city: row.city,
     rate: row.rate,
+    rateBcv: row.rate,
+    rateUsdt: row.rate_usdt || 60.00,
+    rateAutoUpdate: Boolean(row.rate_auto_update ?? 1),
+    rateLastSync: row.rate_last_sync || '',
     graceDays: row.grace_days,
     bankDetails: row.bank_details,
     templates: {
@@ -126,6 +131,7 @@ router.post('/auth/change-password', (req, res) => {
 
 // ==================== ESTADO COMPLETO ====================
 router.get('/bootstrap', (req, res) => {
+  const dbUser = db.prepare('SELECT id, username, full_name, role FROM users WHERE id = ?').get(req.user.id) || req.user;
   const isp = mapIspRow(db.prepare('SELECT * FROM isp_settings WHERE id = 1').get());
   const nodes = db.prepare('SELECT * FROM nodes ORDER BY id').all().map(r => mapNodeRow(r, false));
   const plans = db.prepare('SELECT * FROM plans ORDER BY price ASC').all();
@@ -134,7 +140,7 @@ router.get('/bootstrap', (req, res) => {
   const logs = db.prepare('SELECT time, level, text FROM event_logs ORDER BY id DESC LIMIT 20').all();
 
   res.json({
-    user: { id: req.user.id, username: req.user.username, role: req.user.role },
+    user: { id: dbUser.id, username: dbUser.username, fullName: dbUser.full_name || '', role: dbUser.role },
     isp,
     nodes,
     plans,
@@ -145,15 +151,115 @@ router.get('/bootstrap', (req, res) => {
   });
 });
 
+// ==================== GESTIÓN DE TASAS BCV Y USDT ====================
+router.post('/rates/sync', async (req, res) => {
+  try {
+    const result = await syncAllRates(db, addEventLog);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: `Error sincronizando tasas: ${err.message}` });
+  }
+});
+
+router.get('/rates', (req, res) => {
+  const row = db.prepare('SELECT rate, rate_usdt, rate_auto_update, rate_last_sync FROM isp_settings WHERE id = 1').get() || {};
+  res.json({
+    rateBcv: row.rate,
+    rateUsdt: row.rate_usdt || 60.00,
+    rateAutoUpdate: Boolean(row.rate_auto_update ?? 1),
+    rateLastSync: row.rate_last_sync || ''
+  });
+});
+
+// ==================== GESTIÓN DE USUARIOS Y ROLES ====================
+router.get('/users', requireRole('admin'), (req, res) => {
+  const users = db.prepare('SELECT id, username, full_name, role, created_at FROM users ORDER BY id ASC').all();
+  res.json(users);
+});
+
+router.post('/users', requireRole('admin'), (req, res) => {
+  const { username, password, fullName, role } = req.body || {};
+  if (!username || !password || String(password).length < 4) {
+    return res.status(400).json({ error: 'Usuario y contraseña (mínimo 4 caracteres) son requeridos' });
+  }
+  const cleanRole = ['admin', 'cobrador', 'soporte'].includes(role) ? role : 'cobrador';
+  const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(String(username).trim());
+  if (existing) {
+    return res.status(400).json({ error: 'El nombre de usuario ya está registrado' });
+  }
+  const hash = bcrypt.hashSync(String(password), 10);
+  const info = db.prepare('INSERT INTO users (username, password_hash, full_name, role) VALUES (?, ?, ?, ?)').run(
+    String(username).trim(),
+    hash,
+    String(fullName || '').trim(),
+    cleanRole
+  );
+  addEventLog('INFO', `[USUARIOS] Usuario "${username}" creado con rol "${cleanRole}" por ${req.user.username}`);
+  const created = db.prepare('SELECT id, username, full_name, role, created_at FROM users WHERE id = ?').get(info.lastInsertRowid);
+  res.status(201).json(created);
+});
+
+router.put('/users/:id', requireRole('admin'), (req, res) => {
+  const { id } = req.params;
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
+
+  const { fullName, role, password } = req.body || {};
+  const cleanRole = role && ['admin', 'cobrador', 'soporte'].includes(role) ? role : user.role;
+
+  if (user.role === 'admin' && cleanRole !== 'admin') {
+    const adminCount = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'admin'").get().c;
+    if (adminCount <= 1) {
+      return res.status(400).json({ error: 'No puedes degradar al único administrador del sistema' });
+    }
+  }
+
+  let newHash = user.password_hash;
+  if (password && String(password).length >= 4) {
+    newHash = bcrypt.hashSync(String(password), 10);
+  }
+
+  db.prepare('UPDATE users SET full_name = ?, role = ?, password_hash = ? WHERE id = ?').run(
+    fullName !== undefined ? String(fullName).trim() : user.full_name,
+    cleanRole,
+    newHash,
+    id
+  );
+
+  addEventLog('INFO', `[USUARIOS] Usuario "${user.username}" actualizado por ${req.user.username}`);
+  const updated = db.prepare('SELECT id, username, full_name, role, created_at FROM users WHERE id = ?').get(id);
+  res.json(updated);
+});
+
+router.delete('/users/:id', requireRole('admin'), (req, res) => {
+  const { id } = req.params;
+  if (Number(id) === Number(req.user.id)) {
+    return res.status(400).json({ error: 'No puedes eliminar tu propio usuario activo' });
+  }
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
+
+  if (user.role === 'admin') {
+    const adminCount = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'admin'").get().c;
+    if (adminCount <= 1) {
+      return res.status(400).json({ error: 'No puedes eliminar el único administrador del sistema' });
+    }
+  }
+
+  db.prepare('DELETE FROM users WHERE id = ?').run(id);
+  addEventLog('WARN', `[USUARIOS] Usuario "${user.username}" eliminado por ${req.user.username}`);
+  res.json({ ok: true });
+});
+
 // ==================== ISP SETTINGS & VPS ====================
-router.put('/isp', (req, res) => {
+router.put('/isp', requireRole('admin'), (req, res) => {
   const b = req.body || {};
   const t = b.templates || {};
   const v = b.vps || {};
 
   db.prepare(`
     UPDATE isp_settings SET
-      name = ?, rif = ?, phone = ?, city = ?, rate = ?, grace_days = ?, bank_details = ?,
+      name = ?, rif = ?, phone = ?, city = ?, rate = ?, rate_usdt = ?, rate_auto_update = ?, grace_days = ?, bank_details = ?,
       tpl_preventivo = ?, tpl_corte = ?, tpl_pago = ?,
       vps_endpoint = COALESCE(?, vps_endpoint),
       vps_wg_port = COALESCE(?, vps_wg_port),
@@ -165,7 +271,9 @@ router.put('/isp', (req, res) => {
     b.rif || '',
     b.phone || '',
     b.city || '',
-    Number(b.rate || 54.80),
+    Number(b.rate || b.rateBcv || 54.80),
+    Number(b.rateUsdt || 60.00),
+    b.rateAutoUpdate !== undefined ? (b.rateAutoUpdate ? 1 : 0) : 1,
     Number(b.graceDays ?? 3),
     b.bankDetails || '',
     t.preventivo || '',
@@ -189,7 +297,7 @@ router.post('/wg/keygen', (req, res) => {
 });
 
 // ==================== NODOS MIKROTIK ====================
-router.post('/nodes', (req, res) => {
+router.post('/nodes', requireRole('admin'), (req, res) => {
   const b = req.body || {};
   const id = 'n' + Date.now();
   db.prepare(`
@@ -215,7 +323,7 @@ router.post('/nodes', (req, res) => {
   res.status(201).json(mapNodeRow(row, false));
 });
 
-router.put('/nodes/:id', (req, res) => {
+router.put('/nodes/:id', requireRole('admin'), (req, res) => {
   const { id } = req.params;
   const existing = db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
   if (!existing) return res.status(404).json({ error: 'Nodo no encontrado' });
@@ -248,7 +356,7 @@ router.put('/nodes/:id', (req, res) => {
   res.json(mapNodeRow(updated, false));
 });
 
-router.delete('/nodes/:id', (req, res) => {
+router.delete('/nodes/:id', requireRole('admin'), (req, res) => {
   const count = db.prepare('SELECT COUNT(*) AS c FROM nodes').get().c;
   if (count <= 1) return res.status(400).json({ error: 'Debe existir al menos un nodo' });
   db.prepare('DELETE FROM nodes WHERE id = ?').run(req.params.id);
@@ -284,7 +392,7 @@ router.get('/telemetry', async (req, res) => {
 });
 
 // ==================== PLANES ====================
-router.post('/plans', (req, res) => {
+router.post('/plans', requireRole('admin'), (req, res) => {
   const b = req.body || {};
   const id = 'p' + Date.now();
   db.prepare('INSERT INTO plans (id, name, down, up, price, profile) VALUES (?, ?, ?, ?, ?, ?)')
@@ -292,7 +400,7 @@ router.post('/plans', (req, res) => {
   res.status(201).json(db.prepare('SELECT * FROM plans WHERE id = ?').get(id));
 });
 
-router.put('/plans/:id', (req, res) => {
+router.put('/plans/:id', requireRole('admin'), (req, res) => {
   const b = req.body || {};
   const info = db.prepare('UPDATE plans SET name = ?, down = ?, up = ?, price = ?, profile = ? WHERE id = ?')
     .run(b.name, Number(b.down), Number(b.up), Number(b.price), b.profile, req.params.id);
@@ -356,7 +464,7 @@ router.put('/clients/:id', (req, res) => {
   res.json(mapClientRow(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id)));
 });
 
-router.delete('/clients/:id', (req, res) => {
+router.delete('/clients/:id', requireRole('admin'), (req, res) => {
   db.prepare('DELETE FROM clients WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
@@ -443,7 +551,7 @@ router.post('/receipts', async (req, res) => {
   res.status(201).json(mapReceiptRow(db.prepare('SELECT * FROM receipts WHERE id = ?').get(id)));
 });
 
-router.post('/receipts/:id/anular', (req, res) => {
+router.post('/receipts/:id/anular', requireRole('admin'), (req, res) => {
   const rec = db.prepare('SELECT * FROM receipts WHERE id = ?').get(req.params.id);
   if (!rec) return res.status(404).json({ error: 'Recibo no encontrado' });
   db.prepare('UPDATE receipts SET status = ? WHERE id = ?').run('Anulado', rec.id);

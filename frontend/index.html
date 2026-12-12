@@ -148,7 +148,7 @@
                 <div id="sidebarOperatorName" class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">admin</div>
               </div>
             </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">En línea</span>
+            <span id="sidebarOperatorRoleBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Admin</span>
           </div>
         </div>
 
@@ -217,14 +217,32 @@
               Datos del ISP
             </span>
           </button>
+
+          <button data-nav="usuarios" id="navItemUsuarios" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+              Usuarios
+            </span>
+            <span id="badgeUsuariosCount" class="text-xs text-slate-400">0</span>
+          </button>
         </nav>
       </div>
 
       <!-- Pie del Sidebar -->
       <div class="p-4 border-t border-slate-200/70 dark:border-slate-800/80 space-y-2">
-        <div class="px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/50 flex items-center justify-between text-xs">
-          <span class="text-slate-500 dark:text-slate-400">Tasa BCV:</span>
-          <span class="font-mono font-semibold text-sky-600 dark:text-sky-400" id="sidebarRateDisplay">Bs. 54,80 / $</span>
+        <div class="px-3 py-2.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/50 space-y-1.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-500 dark:text-slate-400 font-medium">Tasa BCV:</span>
+            <span class="font-mono font-bold text-sky-600 dark:text-sky-400" id="sidebarRateBcv">Bs. 0,00</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-500 dark:text-slate-400 font-medium">Tasa USDT:</span>
+            <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400" id="sidebarRateUsdt">Bs. 0,00</span>
+          </div>
+          <div class="pt-1 border-t border-slate-200/60 dark:border-slate-700/40 flex items-center justify-between text-[10px] text-slate-400">
+            <span id="sidebarRateLastSync">Auto-sync 30m</span>
+            <button id="syncRatesQuickBtn" type="button" title="Actualizar tasas ahora" class="font-semibold text-sky-500 hover:underline">🔄 Actualizar</button>
+          </div>
         </div>
 
         <div class="flex items-center gap-2">
@@ -596,14 +614,28 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
                     class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Tasa BCV Referencial (Bs. / USD)</label>
+                  <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Tasa Oficial BCV (Bs. / USD)</label>
                   <input type="number" step="0.01" id="ispRate" required
-                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono text-sky-500 font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Tasa USDT Mercado (Bs. / USDT)</label>
+                  <input type="number" step="0.01" id="ispRateUsdt" required
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono text-emerald-500 font-bold" />
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Días de gracia antes del corte</label>
                   <input type="number" min="0" max="15" id="ispGraceDays" required
                     class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+                </div>
+                <div class="sm:col-span-2 p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="ispRateAutoUpdate" checked class="w-4 h-4 rounded text-sky-500 focus:ring-sky-500" />
+                    <span>Actualización automática de tasas (BCV y Binance P2P USDT cada 30 min)</span>
+                  </label>
+                  <button type="button" id="btnSyncRatesIsp" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-semibold transition shrink-0">
+                    🔄 Sincronizar Ahora
+                  </button>
                 </div>
               </div>
 
@@ -729,6 +761,38 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 6. VISTA GESTIÓN DE USUARIOS Y ROLES ==================== -->
+        <section id="view-usuarios" class="hidden space-y-6">
+          <div class="glass-panel rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="font-bold text-base">Operadores del NOC y Cobradores</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Control de accesos y roles de seguridad (Administrador, Supervisor y Cobrador).</p>
+            </div>
+            <button id="openNewUserBtn" type="button"
+              class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm shadow-md shadow-sky-500/20 self-start sm:self-auto transition">
+              + Nuevo Usuario
+            </button>
+          </div>
+
+          <div class="glass-panel rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200/80 dark:border-slate-800 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th class="py-3.5 px-4">Usuario / Nombre</th>
+                    <th class="py-3.5 px-4">Rol / Nivel</th>
+                    <th class="py-3.5 px-4">Permisos Asignados</th>
+                    <th class="py-3.5 px-4">Fecha de Alta</th>
+                    <th class="py-3.5 px-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody" class="divide-y divide-slate-200/60 dark:divide-slate-800/70">
+                </tbody>
+              </table>
             </div>
           </div>
         </section>
@@ -1260,6 +1324,44 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
     </div>
   </div>
 
+  <!-- ==================== MODAL: CREAR / EDITAR USUARIO ==================== -->
+  <div id="modalUser" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <h3 class="text-base font-bold" id="modalUserTitle">Nuevo Usuario</h3>
+        <button type="button" onclick="closeModal('modalUser')" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form id="userForm" class="mt-4 space-y-3.5">
+        <input type="hidden" id="userId" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nombre Completo</label>
+          <input type="text" id="userFullName" placeholder="Ej. Juan Pérez (Cobranza Centro)" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nombre de Usuario (Login)</label>
+          <input type="text" id="userLoginName" placeholder="juan.cobrador" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Rol / Nivel de Seguridad</label>
+          <select id="userRole" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm">
+            <option value="cobrador">Cobrador (Solo emisión de recibos y consulta de saldos)</option>
+            <option value="soporte">Soporte Técnico (Clientes, diagnóstico y ping)</option>
+            <option value="admin">Administrador NOC (Acceso total)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1" id="userPasswordLabel">Contraseña</label>
+          <input type="password" id="userPassword" placeholder="••••••••" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+          <span class="text-[11px] text-slate-400" id="userPasswordHint">Mínimo 4 caracteres.</span>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modalUser')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-xs font-medium">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold">Guardar Usuario</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: CAMBIAR CONTRASEÑA ==================== -->
   <div id="modalChangePassword" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
     <div class="glass-panel w-full max-w-sm rounded-3xl p-6">
@@ -1588,9 +1690,10 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
       dashboard: { title: 'Dashboard NOC en Tiempo Real', sub: 'Monitoreo continuo de carga CPU, memoria, tráfico WAN y latencia WireGuard de los nodos' },
       clientes: { title: 'Clientes y Control de Corte', sub: 'Gestión centralizada de abonados PPPoE / IP Estática en tiempo real' },
       planes: { title: 'Planes de Internet', sub: 'Perfiles de ancho de banda y tarifas mensuales en USD' },
-      recibos: { title: 'Recibos y Cobranza', sub: 'Historial de pagos, conversión a Bs. (BCV) y comprobantes imprimibles' },
+      recibos: { title: 'Recibos y Cobranza', sub: 'Historial de pagos, conversión a Bs. (BCV / USDT) y comprobantes imprimibles' },
       nodos: { title: 'Nodos MikroTik & WireGuard', sub: 'Estado de routers en Valle de la Pascua y reglas de corte automático' },
-      isp: { title: 'Datos del ISP y Plantillas WhatsApp', sub: 'Personalización de marca, tasa BCV, cuentas bancarias y mensajes' }
+      isp: { title: 'Datos del ISP y Plantillas WhatsApp', sub: 'Personalización de marca, tasas BCV/USDT, cuentas bancarias y mensajes' },
+      usuarios: { title: 'Gestión de Operadores y Cobradores', sub: 'Control de accesos y roles de seguridad para cobradores, soporte y administradores' }
     };
 
     function switchView(viewName) {
@@ -1634,17 +1737,76 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
       document.getElementById('sidebarCompanyName').textContent = `${isp.name} · NOC`;
       document.getElementById('sidebarLocation').textContent = isp.city;
       document.getElementById('brandAvatar').textContent = (isp.name || 'C').charAt(0).toUpperCase();
-      document.getElementById('sidebarRateDisplay').textContent = `${formatBs(isp.rate)} / $`;
-      const opName = (currentUser && currentUser.username) || 'admin';
+
+      const bcv = Number(isp.rate || isp.rateBcv || 0);
+      const usdt = Number(isp.rateUsdt || (bcv > 0 ? bcv * 1.15 : 0));
+      const sidebarBcvEl = document.getElementById('sidebarRateBcv');
+      const sidebarUsdtEl = document.getElementById('sidebarRateUsdt');
+      const sidebarSyncEl = document.getElementById('sidebarRateLastSync');
+
+      if (sidebarBcvEl) sidebarBcvEl.textContent = formatBs(bcv);
+      if (sidebarUsdtEl) sidebarUsdtEl.textContent = formatBs(usdt);
+      if (sidebarSyncEl) {
+        if (isp.rateLastSync) {
+          const d = new Date(isp.rateLastSync);
+          sidebarSyncEl.textContent = `Sync: ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        } else {
+          sidebarSyncEl.textContent = (isp.rateAutoUpdate !== false) ? 'Auto-sync 30m' : 'Manual';
+        }
+      }
+
+      const opName = (currentUser && (currentUser.fullName || currentUser.username)) || 'admin';
+      const opRole = (currentUser && currentUser.role) || 'admin';
       document.getElementById('sidebarOperatorName').textContent = opName;
       document.getElementById('sidebarOperatorAvatar').textContent = opName.charAt(0).toUpperCase();
 
       const onlineNodes = state.nodes.filter(n => n.status !== 'offline').length;
-      document.getElementById('sidebarWgSummary').textContent = `10.10.0.1 · ${onlineNodes}/${state.nodes.length} Nodos`;
+      const vpsIp = (state.isp.vps && state.isp.vps.wgIp) || '10.10.0.1';
+      document.getElementById('sidebarWgSummary').textContent = `${vpsIp} · ${onlineNodes}/${state.nodes.length} Nodos`;
 
       document.getElementById('badgeClientesCount').textContent = state.clients.length;
       document.getElementById('badgePlanesCount').textContent = state.plans.length;
       document.getElementById('badgeRecibosCount').textContent = state.receipts.filter(r => r.status === 'Pagado').length;
+
+      applyRolePermissions();
+    }
+
+    function applyRolePermissions() {
+      const role = (currentUser && currentUser.role) || 'admin';
+      const isCobrador = role === 'cobrador';
+
+      const roleBadge = document.getElementById('sidebarOperatorRoleBadge');
+      if (roleBadge) {
+        if (role === 'admin') {
+          roleBadge.textContent = 'Admin';
+          roleBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+        } else if (role === 'cobrador') {
+          roleBadge.textContent = 'Cobrador';
+          roleBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400';
+        } else {
+          roleBadge.textContent = 'Soporte';
+          roleBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400';
+        }
+      }
+
+      const navNodos = document.querySelector('.nav-btn[data-nav="nodos"]');
+      const navPlanes = document.querySelector('.nav-btn[data-nav="planes"]');
+      const navIsp = document.querySelector('.nav-btn[data-nav="isp"]');
+      const navUsuarios = document.getElementById('navItemUsuarios');
+
+      if (navNodos) navNodos.style.display = isCobrador ? 'none' : '';
+      if (navPlanes) navPlanes.style.display = isCobrador ? 'none' : '';
+      if (navIsp) navIsp.style.display = isCobrador ? 'none' : '';
+      if (navUsuarios) navUsuarios.style.display = (role === 'admin') ? '' : 'none';
+
+      const newClientBtn = document.getElementById('openNewClientBtn');
+      if (newClientBtn) newClientBtn.style.display = isCobrador ? 'none' : '';
+      const cdDeleteBtn = document.getElementById('cdDeleteBtn');
+      if (cdDeleteBtn) cdDeleteBtn.style.display = (role === 'admin') ? '' : 'none';
+
+      if (isCobrador && ['nodos', 'planes', 'isp', 'usuarios'].includes(currentView)) {
+        switchView('clientes');
+      }
     }
 
     function renderKPIs() {
@@ -2209,13 +2371,25 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
       const plan = client ? state.plans.find(p => p.id === client.planId) : state.plans[0];
       const usd = (plan ? plan.price : 20) * months;
       document.getElementById('recAmountUsd').value = usd.toFixed(2);
-      document.getElementById('recAmountBsPreview').textContent = formatBs(usd * state.isp.rate);
+      const bcvRate = Number(state.isp.rate || state.isp.rateBcv || 54.80);
+      const usdtRate = Number(state.isp.rateUsdt || (bcvRate > 0 ? bcvRate * 1.15 : 0));
+      document.getElementById('recAmountBsPreview').innerHTML = `
+        <span class="font-bold text-sky-500">${formatBs(usd * bcvRate)} (BCV)</span>
+        <span class="text-slate-400 mx-1.5">|</span>
+        <span class="font-bold text-emerald-500">${formatBs(usd * usdtRate)} (USDT)</span>
+      `;
       document.getElementById('recConcept').value = `Mensualidad ${plan ? plan.name : 'Internet'} (${months} ${months === 1 ? 'mes' : 'meses'})`;
     }
 
     document.getElementById('recAmountUsd').addEventListener('input', (e) => {
       const usd = Number(e.target.value || 0);
-      document.getElementById('recAmountBsPreview').textContent = formatBs(usd * state.isp.rate);
+      const bcvRate = Number(state.isp.rate || state.isp.rateBcv || 54.80);
+      const usdtRate = Number(state.isp.rateUsdt || (bcvRate > 0 ? bcvRate * 1.15 : 0));
+      document.getElementById('recAmountBsPreview').innerHTML = `
+        <span class="font-bold text-sky-500">${formatBs(usd * bcvRate)} (BCV)</span>
+        <span class="text-slate-400 mx-1.5">|</span>
+        <span class="font-bold text-emerald-500">${formatBs(usd * usdtRate)} (USDT)</span>
+      `;
     });
     document.getElementById('recClient').addEventListener('change', syncReceiptFormAmounts);
     document.getElementById('recMonths').addEventListener('change', syncReceiptFormAmounts);
@@ -2947,7 +3121,9 @@ add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.is
       document.getElementById('ispRif').value = isp.rif;
       document.getElementById('ispPhone').value = isp.phone;
       document.getElementById('ispCity').value = isp.city;
-      document.getElementById('ispRate').value = isp.rate;
+      document.getElementById('ispRate').value = isp.rate || isp.rateBcv || 54.80;
+      document.getElementById('ispRateUsdt').value = isp.rateUsdt || 60.00;
+      document.getElementById('ispRateAutoUpdate').checked = (isp.rateAutoUpdate !== false);
       document.getElementById('ispGraceDays').value = isp.graceDays;
       document.getElementById('ispBankDetails').value = isp.bankDetails;
       document.getElementById('tplPreventivo').value = isp.templates.preventivo;
@@ -3013,6 +3189,9 @@ add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.is
         phone: document.getElementById('ispPhone').value.trim(),
         city: document.getElementById('ispCity').value.trim(),
         rate: Number(document.getElementById('ispRate').value || 54.80),
+        rateBcv: Number(document.getElementById('ispRate').value || 54.80),
+        rateUsdt: Number(document.getElementById('ispRateUsdt').value || 60.00),
+        rateAutoUpdate: document.getElementById('ispRateAutoUpdate').checked,
         graceDays: Number(document.getElementById('ispGraceDays').value || 3),
         bankDetails: document.getElementById('ispBankDetails').value.trim(),
         templates: {
@@ -3093,6 +3272,157 @@ add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.is
       }
     });
 
+    // ==================== GESTIÓN DE TASAS BCV / USDT ====================
+    async function triggerRateSync() {
+      showToast('Sincronizando tasas oficiales BCV y Binance P2P USDT...', 'info');
+      try {
+        const res = await window.NocAPI.syncRates();
+        state.isp.rate = res.rateBcv;
+        state.isp.rateBcv = res.rateBcv;
+        state.isp.rateUsdt = res.rateUsdt;
+        state.isp.rateLastSync = res.lastSync;
+        renderHeaderAndSidebar();
+        loadIspForm();
+        renderReceiptsTable();
+        showToast(`Tasas actualizadas: BCV Bs. ${Number(res.rateBcv).toFixed(2)} | USDT Bs. ${Number(res.rateUsdt).toFixed(2)}`, 'success');
+      } catch (err) {
+        showToast(`Error al sincronizar tasas: ${err.message}`, 'danger');
+      }
+    }
+
+    document.getElementById('syncRatesQuickBtn')?.addEventListener('click', triggerRateSync);
+    document.getElementById('btnSyncRatesIsp')?.addEventListener('click', triggerRateSync);
+
+    // ==================== GESTIÓN DE USUARIOS Y ROLES ====================
+    let systemUsers = [];
+
+    async function loadUsers() {
+      if (!backendOnline || currentUser.role !== 'admin') return;
+      try {
+        systemUsers = await window.NocAPI.getUsers();
+        renderUsersTable();
+      } catch (err) {
+        console.warn('Error cargando usuarios:', err.message);
+      }
+    }
+
+    function renderUsersTable() {
+      const tbody = document.getElementById('usersTableBody');
+      const badge = document.getElementById('badgeUsuariosCount');
+      if (badge) badge.textContent = systemUsers.length;
+      if (!tbody) return;
+
+      if (!systemUsers.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 text-xs">No hay usuarios registrados.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = systemUsers.map(u => {
+        const isSelf = Number(u.id) === Number(currentUser.id);
+        const roleLabels = {
+          admin: '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Administrador</span>',
+          cobrador: '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400">Cobrador</span>',
+          soporte: '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400">Soporte Técnico</span>'
+        };
+        const rolePerms = {
+          admin: 'Control total (ISP, Nodos, Clientes, Cobros, Usuarios)',
+          cobrador: 'Solo clientes (consulta) y emisión de recibos / cobranza',
+          soporte: 'Clientes, diagnóstico y corte/reconexión en MikroTik'
+        };
+
+        return `
+          <tr class="hover:bg-slate-100/60 dark:hover:bg-slate-800/40 transition">
+            <td class="py-3.5 px-4">
+              <div class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(u.full_name || u.username)}</div>
+              <div class="text-xs font-mono text-slate-400">@${escapeHtml(u.username)} ${isSelf ? '<span class="text-sky-500 font-sans font-semibold">(Tú)</span>' : ''}</div>
+            </td>
+            <td class="py-3.5 px-4">${roleLabels[u.role] || u.role}</td>
+            <td class="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400">${rolePerms[u.role] || '-'}</td>
+            <td class="py-3.5 px-4 text-xs font-mono text-slate-400">${escapeHtml(u.created_at || '-')}</td>
+            <td class="py-3.5 px-4 text-right">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="openEditUser('${u.id}')"
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold transition">
+                  ✎ Editar
+                </button>
+                ${!isSelf ? `
+                  <button type="button" onclick="deleteUser('${u.id}')"
+                    class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 text-xs font-semibold transition">
+                    Eliminar
+                  </button>
+                ` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('openNewUserBtn')?.addEventListener('click', () => {
+      document.getElementById('modalUserTitle').textContent = 'Registrar Nuevo Usuario';
+      document.getElementById('userForm').reset();
+      document.getElementById('userId').value = '';
+      document.getElementById('userLoginName').disabled = false;
+      document.getElementById('userPasswordLabel').textContent = 'Contraseña *';
+      document.getElementById('userPassword').required = true;
+      document.getElementById('userPasswordHint').textContent = 'Mínimo 4 caracteres.';
+      openModal('modalUser');
+    });
+
+    window.openEditUser = function(id) {
+      const u = systemUsers.find(x => String(x.id) === String(id));
+      if (!u) return;
+      document.getElementById('modalUserTitle').textContent = `Editar Usuario: ${u.username}`;
+      document.getElementById('userId').value = u.id;
+      document.getElementById('userFullName').value = u.full_name || '';
+      document.getElementById('userLoginName').value = u.username;
+      document.getElementById('userLoginName').disabled = true;
+      document.getElementById('userRole').value = u.role;
+      document.getElementById('userPasswordLabel').textContent = 'Nueva Contraseña (opcional)';
+      document.getElementById('userPassword').value = '';
+      document.getElementById('userPassword').required = false;
+      document.getElementById('userPasswordHint').textContent = 'Déjala en blanco para no modificarla.';
+      openModal('modalUser');
+    };
+
+    window.deleteUser = async function(id) {
+      const u = systemUsers.find(x => String(x.id) === String(id));
+      if (!u) return;
+      if (!confirm(`¿Eliminar al usuario ${u.username}? Perderá inmediatamente el acceso al sistema.`)) return;
+      try {
+        await window.NocAPI.deleteUser(id);
+        showToast(`Usuario ${u.username} eliminado`, 'warning');
+        await loadUsers();
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    };
+
+    document.getElementById('userForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('userId').value;
+      const payload = {
+        fullName: document.getElementById('userFullName').value.trim(),
+        username: document.getElementById('userLoginName').value.trim(),
+        role: document.getElementById('userRole').value,
+        password: document.getElementById('userPassword').value
+      };
+
+      try {
+        if (id) {
+          await window.NocAPI.updateUser(id, payload);
+          showToast(`Usuario actualizado correctamente`, 'success');
+        } else {
+          await window.NocAPI.createUser(payload);
+          showToast(`Usuario "${payload.username}" creado exitosamente`, 'success');
+        }
+        closeModal('modalUser');
+        await loadUsers();
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    });
+
     function renderAll() {
       renderHeaderAndSidebar();
       renderDashboard();
@@ -3103,6 +3433,7 @@ add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.is
       renderReceiptsTable();
       renderNodesGrid();
       loadIspForm();
+      loadUsers();
     }
 
     async function hydrateFromBackend() {

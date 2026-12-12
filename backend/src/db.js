@@ -16,7 +16,8 @@ function initSchema() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
-      role TEXT NOT NULL DEFAULT 'operator',
+      role TEXT NOT NULL DEFAULT 'admin',
+      full_name TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -27,6 +28,9 @@ function initSchema() {
       phone TEXT NOT NULL,
       city TEXT NOT NULL,
       rate REAL NOT NULL DEFAULT 54.80,
+      rate_usdt REAL NOT NULL DEFAULT 60.00,
+      rate_auto_update INTEGER NOT NULL DEFAULT 1,
+      rate_last_sync TEXT DEFAULT '',
       grace_days INTEGER NOT NULL DEFAULT 3,
       bank_details TEXT NOT NULL DEFAULT '',
       tpl_preventivo TEXT NOT NULL DEFAULT '',
@@ -122,16 +126,18 @@ function seedIfEmpty() {
   if (ispCount === 0) {
     db.prepare(`
       INSERT INTO isp_settings (
-        id, name, rif, phone, city, rate, grace_days, bank_details,
-        tpl_preventivo, tpl_corte, tpl_pago,
+        id, name, rif, phone, city, rate, rate_usdt, rate_auto_update, rate_last_sync,
+        grace_days, bank_details, tpl_preventivo, tpl_corte, tpl_pago,
         vps_endpoint, vps_wg_port, vps_wg_ip, vps_wg_pub_key
-      ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       'CONECTATE C.A.',
       'J-50284910-4',
       '0414-3589210',
       'Valle de la Pascua, Guárico',
       54.80,
+      60.00,
+      1,
       3,
       'Pago Móvil Banesco (0134) · J-50284910-4 · 0414-3589210\nZelle: pagos@conectate-vdlp.com (Titular: Conectate C.A.)',
       'Hola *{cliente}*, te saludamos de *{empresa}*. Te recordamos que tu mensualidad de internet por *{monto}* vence el *{fecha_corte}*. Evita la suspensión automática reportando tu pago a tiempo.',
@@ -206,7 +212,26 @@ function seedIfEmpty() {
   }
 }
 
+function migrateSchema() {
+  const ispColumns = db.pragma('table_info(isp_settings)').map(c => c.name);
+  if (!ispColumns.includes('rate_usdt')) {
+    db.exec('ALTER TABLE isp_settings ADD COLUMN rate_usdt REAL NOT NULL DEFAULT 60.00;');
+  }
+  if (!ispColumns.includes('rate_auto_update')) {
+    db.exec('ALTER TABLE isp_settings ADD COLUMN rate_auto_update INTEGER NOT NULL DEFAULT 1;');
+  }
+  if (!ispColumns.includes('rate_last_sync')) {
+    db.exec("ALTER TABLE isp_settings ADD COLUMN rate_last_sync TEXT DEFAULT '';");
+  }
+
+  const userColumns = db.pragma('table_info(users)').map(c => c.name);
+  if (!userColumns.includes('full_name')) {
+    db.exec("ALTER TABLE users ADD COLUMN full_name TEXT NOT NULL DEFAULT '';");
+  }
+}
+
 initSchema();
+migrateSchema();
 seedIfEmpty();
 
 function addEventLog(level, text) {
