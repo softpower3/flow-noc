@@ -2744,11 +2744,11 @@ add service-name=${pService} interface=${pIface} default-profile=${defProf} one-
             const created = await window.NocAPI.createNode(payload);
             state.nodes.push(created);
             if (created.pppoeResult && created.pppoeResult.ok) {
-              showToast(`Nodo "${created.name}" + Servidor PPPoE (${created.pppoeResult.profilesSynced} perfiles) creados`, 'success');
+              showToast(`Nodo "${created.name}" + Peer WG + Servidor PPPoE (${created.pppoeResult.profilesSynced} perfiles) creados`, 'success');
             } else if (created.pppoeError) {
-              showToast(`Nodo "${created.name}" guardado. PPPoE pendiente: ${created.pppoeError}`, 'warning');
+              showToast(`Nodo "${created.name}"${created.wgPeerSynced ? ' + Peer WG' : ''} guardado. PPPoE pendiente: ${created.pppoeError}`, 'warning');
             } else {
-              showToast(`Nuevo nodo "${created.name}" agregado (${created.wgIp})`, 'success');
+              showToast(`Nuevo nodo "${created.name}"${created.wgPeerSynced ? ' + Peer WG en VPS' : ''} agregado (${created.wgIp})`, 'success');
             }
           }
           closeModal('modalNode');

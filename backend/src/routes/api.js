@@ -322,6 +322,21 @@ router.post('/nodes', requireRole('admin'), async (req, res) => {
   const row = db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
   const responseNode = mapNodeRow(row, false);
 
+  try {
+    const wgRes = await mikrotik.syncWireGuardPeerOnVps({
+      pubKey: row.wg_pub_key,
+      wgIp: row.wg_ip,
+      lanSubnet: row.lan_subnet
+    });
+    if (wgRes.ok) {
+      responseNode.wgPeerSynced = true;
+      addEventLog('OK', `[WG VPS] Peer de ${row.name} registrado automáticamente en ${wgRes.iface} (${wgRes.allowedIps})`);
+    }
+  } catch (err) {
+    responseNode.wgPeerError = mikrotik.formatRouterError(err);
+    addEventLog('WARN', `[WG VPS] No se pudo registrar peer de ${row.name}: ${responseNode.wgPeerError}`);
+  }
+
   if (b.createPppoeServer) {
     const plans = db.prepare('SELECT * FROM plans ORDER BY price ASC').all();
     try {
@@ -334,15 +349,16 @@ router.post('/nodes', requireRole('admin'), async (req, res) => {
       responseNode.pppoeResult = pppoeResult;
       addEventLog('OK', `[PPPoE ${row.name}] Servidor "${pppoeResult.serviceName}" en ${pppoeResult.iface} + ${pppoeResult.profilesSynced} perfiles creados`);
     } catch (err) {
-      responseNode.pppoeError = err.message;
-      addEventLog('WARN', `[PPPoE ${row.name}] Nodo creado, pero PPPoE pendiente: ${err.message}`);
+      const msg = mikrotik.formatRouterError(err);
+      responseNode.pppoeError = msg;
+      addEventLog('WARN', `[PPPoE ${row.name}] Nodo creado, pero PPPoE pendiente: ${msg}`);
     }
   }
 
   res.status(201).json(responseNode);
 });
 
-router.put('/nodes/:id', requireRole('admin'), (req, res) => {
+router.put('/nodes/:id', requireRole('admin'), async (req, res) => {
   const { id } = req.params;
   const existing = db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
   if (!existing) return res.status(404).json({ error: 'Nodo no encontrado' });
@@ -372,14 +388,43 @@ router.put('/nodes/:id', requireRole('admin'), (req, res) => {
     id
   );
   const updated = db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
-  res.json(mapNodeRow(updated, false));
+  const responseNode = mapNodeRow(updated, false);
+
+  try {
+    if (existing.wg_pub_key && existing.wg_pub_key !== updated.wg_pub_key) {
+      await mikrotik.removeWireGuardPeerOnVps(existing.wg_pub_key);
+    }
+    const wgRes = await mikrotik.syncWireGuardPeerOnVps({
+      pubKey: updated.wg_pub_key,
+      wgIp: updated.wg_ip,
+      lanSubnet: updated.lan_subnet
+    });
+    if (wgRes.ok) {
+      responseNode.wgPeerSynced = true;
+      addEventLog('OK', `[WG VPS] Peer de ${updated.name} actualizado en ${wgRes.iface}`);
+    }
+  } catch (err) {
+    addEventLog('WARN', `[WG VPS] Error actualizando peer de ${updated.name}: ${mikrotik.formatRouterError(err)}`);
+  }
+
+  res.json(responseNode);
 });
 
-router.delete('/nodes/:id', requireRole('admin'), (req, res) => {
+router.delete('/nodes/:id', requireRole('admin'), async (req, res) => {
+  const existing = db.prepare('SELECT * FROM nodes WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Nodo no encontrado' });
   const count = db.prepare('SELECT COUNT(*) AS c FROM nodes').get().c;
   if (count <= 1) return res.status(400).json({ error: 'Debe existir al menos un nodo' });
+
   db.prepare('DELETE FROM nodes WHERE id = ?').run(req.params.id);
-  addEventLog('WARN', `[NODO] Nodo ${req.params.id} eliminado de la topología`);
+  try {
+    if (existing.wg_pub_key) {
+      await mikrotik.removeWireGuardPeerOnVps(existing.wg_pub_key);
+    }
+  } catch (err) {
+    addEventLog('WARN', `[WG VPS] Error eliminando peer de ${existing.name}: ${mikrotik.formatRouterError(err)}`);
+  }
+  addEventLog('WARN', `[NODO] Nodo ${existing.name} eliminado de la topología`);
   res.json({ ok: true });
 });
 
@@ -503,9 +548,22 @@ router.put('/clients/:id', (req, res) => {
   res.json(mapClientRow(db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id)));
 });
 
-router.delete('/clients/:id', requireRole('admin'), (req, res) => {
+router.delete('/clients/:id', requireRole('admin'), async (req, res) => {
+  const client = db.prepare('SELECT * FROM clients WHERE id = ?').get(req.params.id);
+  if (!client) return res.status(404).json({ error: 'Cliente no encontrado' });
+  const node = db.prepare('SELECT * FROM nodes WHERE id = ?').get(client.node_id);
+
+  let mikrotikRemoved = false;
+  try {
+    await mikrotik.deprovisionClientOnNode(node, client);
+    mikrotikRemoved = true;
+    addEventLog('WARN', `[BAJA] Abonado ${client.name} (${client.ppp_user || client.ip}) eliminado de ${node ? node.name : 'red'} y del panel`);
+  } catch (err) {
+    addEventLog('WARN', `[BAJA] Abonado ${client.name} eliminado del panel, pero no se pudo borrar en ${node ? node.name : 'MikroTik'}: ${mikrotik.formatRouterError(err)}`);
+  }
+
   db.prepare('DELETE FROM clients WHERE id = ?').run(req.params.id);
-  res.json({ ok: true });
+  res.json({ ok: true, mikrotikRemoved });
 });
 
 router.post('/clients/:id/toggle-cut', async (req, res) => {

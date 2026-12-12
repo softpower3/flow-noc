@@ -1,6 +1,11 @@
 const crypto = require('crypto');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const { RouterOSAPI } = require('node-routeros');
 const { Channel } = require('node-routeros/dist/Channel');
+
+const execFileAsync = promisify(execFile);
+const WG_VPS_IFACE = process.env.VPS_WG_IFACE || 'wg0';
 
 // RouterOS v7 responde "!empty" seguido de "!done" cuando un /print no tiene filas; ignoramos "!empty" para que "!done" cierre el canal con [].
 const origProcessPacket = Channel.prototype.processPacket;
@@ -271,6 +276,85 @@ async function provisionClientOnNode(node, client, plan) {
   });
 }
 
+async function deprovisionClientOnNode(node, client) {
+  if (IS_MOCK || !node || !client) {
+    return { ok: true, mode: 'mock' };
+  }
+
+  const clientIp = client.ip ? String(client.ip).trim() : '';
+
+  return withRouter(node, async (conn) => {
+    if (client.service_type === 'PPPoE' && client.ppp_user) {
+      const actives = await conn.write('/ppp/active/print', [`?name=${client.ppp_user}`]);
+      for (const act of (actives || [])) {
+        await conn.write('/ppp/active/remove', [`=.id=${act['.id']}`]);
+      }
+      const secrets = await conn.write('/ppp/secret/print', [`?name=${client.ppp_user}`]);
+      for (const sec of (secrets || [])) {
+        await conn.write('/ppp/secret/remove', [`=.id=${sec['.id']}`]);
+      }
+    } else if (client.service_type === 'IP Estática' && client.ppp_user) {
+      const queues = await conn.write('/queue/simple/print', [`?name=${client.ppp_user}`]);
+      for (const q of (queues || [])) {
+        await conn.write('/queue/simple/remove', [`=.id=${q['.id']}`]);
+      }
+    }
+
+    if (clientIp) {
+      const morosos = await conn.write('/ip/firewall/address-list/print', [
+        '?list=morosos',
+        `?address=${clientIp}`
+      ]);
+      for (const item of (morosos || [])) {
+        await conn.write('/ip/firewall/address-list/remove', [`=.id=${item['.id']}`]);
+      }
+    }
+
+    return { ok: true, mode: 'live' };
+  });
+}
+
+function isValidWgKey(key) {
+  return typeof key === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(key.trim());
+}
+
+function isValidIpv4(ip) {
+  return typeof ip === 'string' && /^\d{1,3}(\.\d{1,3}){3}$/.test(ip.trim());
+}
+
+function isValidCidr(cidr) {
+  return typeof cidr === 'string' && /^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(cidr.trim());
+}
+
+async function syncWireGuardPeerOnVps({ pubKey, wgIp, lanSubnet }) {
+  if (IS_MOCK || process.platform !== 'linux') {
+    return { ok: false, skipped: true, reason: 'No aplica en modo mock o entorno no-Linux' };
+  }
+  const key = String(pubKey || '').trim();
+  const ip = String(wgIp || '').trim();
+  const subnet = String(lanSubnet || '').trim();
+  if (!isValidWgKey(key) || !isValidIpv4(ip)) {
+    return { ok: false, skipped: true, reason: 'Clave pública o IP WireGuard inválida' };
+  }
+  const allowedIps = isValidCidr(subnet) ? `${ip}/32,${subnet}` : `${ip}/32`;
+  await execFileAsync('sudo', ['-n', 'wg', 'set', WG_VPS_IFACE, 'peer', key, 'allowed-ips', allowedIps]);
+  await execFileAsync('sudo', ['-n', 'wg-quick', 'save', WG_VPS_IFACE]);
+  return { ok: true, iface: WG_VPS_IFACE, allowedIps };
+}
+
+async function removeWireGuardPeerOnVps(pubKey) {
+  if (IS_MOCK || process.platform !== 'linux') {
+    return { ok: false, skipped: true };
+  }
+  const key = String(pubKey || '').trim();
+  if (!isValidWgKey(key)) {
+    return { ok: false, skipped: true };
+  }
+  await execFileAsync('sudo', ['-n', 'wg', 'set', WG_VPS_IFACE, 'peer', key, 'remove']);
+  await execFileAsync('sudo', ['-n', 'wg-quick', 'save', WG_VPS_IFACE]);
+  return { ok: true, iface: WG_VPS_IFACE };
+}
+
 function deriveSubnetDefaults(lanSubnet) {
   const clean = String(lanSubnet || '10.20.0.0/24').split('/')[0].trim();
   const parts = clean.split('.');
@@ -376,7 +460,10 @@ module.exports = {
   setClientCutStatus,
   pingClientFromNode,
   provisionClientOnNode,
+  deprovisionClientOnNode,
   provisionPppoeServerOnNode,
+  syncWireGuardPeerOnVps,
+  removeWireGuardPeerOnVps,
   syncNodeAddressList
 };
 
