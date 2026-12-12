@@ -394,8 +394,9 @@ router.post('/nodes/:id/test', async (req, res) => {
     res.json(result);
   } catch (err) {
     db.prepare('UPDATE nodes SET status = ? WHERE id = ?').run('offline', node.id);
-    addEventLog('ALERT', `[API ${node.name}] Error de conexión: ${err.message}`);
-    res.status(502).json({ ok: false, error: err.message });
+    const msg = mikrotik.formatRouterError(err);
+    addEventLog('ALERT', `[API ${node.name}] Error de conexión: ${msg}`);
+    res.status(502).json({ ok: false, error: msg });
   }
 });
 
@@ -408,8 +409,9 @@ router.post('/nodes/:id/provision-pppoe', requireRole('admin'), async (req, res)
     addEventLog('OK', `[PPPoE ${node.name}] Servidor "${result.serviceName}" en ${result.iface} + ${result.profilesSynced} perfiles sincronizados (${result.mode})`);
     res.json(result);
   } catch (err) {
-    addEventLog('ALERT', `[PPPoE ${node.name}] Error desplegando PPPoE: ${err.message}`);
-    res.status(502).json({ ok: false, error: err.message });
+    const msg = mikrotik.formatRouterError(err);
+    addEventLog('ALERT', `[PPPoE ${node.name}] Error desplegando PPPoE: ${msg}`);
+    res.status(502).json({ ok: false, error: msg });
   }
 });
 
@@ -447,6 +449,8 @@ router.post('/clients', async (req, res) => {
   const id = 'c' + Date.now();
   const plan = db.prepare('SELECT * FROM plans WHERE id = ?').get(b.planId);
   const node = db.prepare('SELECT * FROM nodes WHERE id = ?').get(b.nodeId);
+  if (!node) return res.status(400).json({ error: 'Selecciona un nodo MikroTik válido' });
+  if (!plan) return res.status(400).json({ error: 'Selecciona un plan de servicio válido' });
   const cutDay = Number(b.cutDay || 15);
   const now = new Date();
   const nextCutDate = b.nextCut || new Date(now.getFullYear(), now.getMonth(), cutDay).toISOString().slice(0, 10);
@@ -470,7 +474,7 @@ router.post('/clients', async (req, res) => {
       await mikrotik.setClientCutStatus(node, clientRow, true);
     }
   } catch (err) {
-    addEventLog('ALERT', `[PROVISION] Error en ${node ? node.name : 'MikroTik'} para ${b.name}: ${err.message}`);
+    addEventLog('ALERT', `[PROVISION] Error en ${node ? node.name : 'MikroTik'} para ${b.name}: ${mikrotik.formatRouterError(err)}`);
   }
 
   addEventLog('OK', `[ALTA] Abonado ${b.name} (${clientIp || b.pppUser || 'DHCP'}) aprovisionado en ${node ? node.name : 'red'}`);

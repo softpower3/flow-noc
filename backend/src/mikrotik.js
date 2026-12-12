@@ -1,5 +1,31 @@
 const crypto = require('crypto');
 const { RouterOSAPI } = require('node-routeros');
+const { Channel } = require('node-routeros/dist/Channel');
+
+// RouterOS v7 responde "!empty" cuando un /print no tiene filas; node-routeros 1.6.9 lo trata como UNKNOWNREPLY.
+const origOnUnknown = Channel.prototype.onUnknown;
+Channel.prototype.onUnknown = function (reply) {
+  if (reply === '!empty') {
+    this.emit('done', this.data || []);
+    return;
+  }
+  return origOnUnknown.call(this, reply);
+};
+
+function formatRouterError(err) {
+  if (!err) return 'Error desconocido';
+  if (err.message) return err.message;
+  if (err.errno === -113 || err.code === 'EHOSTUNREACH') {
+    return 'Nodo inalcanzable por WireGuard (EHOSTUNREACH). Verifica el peer en el VPS.';
+  }
+  if (err.errno === -111 || err.code === 'ECONNREFUSED') {
+    return 'Conexión rechazada en el puerto API del MikroTik.';
+  }
+  if (err.errno === -110 || err.code === 'ETIMEDOUT') {
+    return 'Tiempo de espera agotado conectando al MikroTik.';
+  }
+  return err.errno ? `Error RouterOS/Red (${err.errno})` : String(err);
+}
 
 const IS_MOCK = String(process.env.MIKROTIK_MOCK || 'false').toLowerCase() === 'true';
 const API_TIMEOUT = Number(process.env.MIKROTIK_TIMEOUT_MS || 4000);
@@ -344,6 +370,7 @@ async function provisionPppoeServerOnNode(node, config = {}, plans = []) {
 
 module.exports = {
   IS_MOCK,
+  formatRouterError,
   generateWireGuardKeyPair,
   testNodeConnection,
   getNodeTelemetry,
