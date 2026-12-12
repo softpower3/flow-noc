@@ -460,6 +460,97 @@ router.post('/nodes/:id/provision-pppoe', requireRole('admin'), async (req, res)
   }
 });
 
+router.post('/nodes/:id/import-plans', requireRole('admin'), async (req, res) => {
+  const node = db.prepare('SELECT * FROM nodes WHERE id = ?').get(req.params.id);
+  if (!node) return res.status(404).json({ error: 'Nodo no encontrado' });
+  const defaultPrice = Number((req.body && req.body.defaultPrice) || 20);
+  try {
+    const profiles = await mikrotik.fetchNodePppProfiles(node);
+    const existingProfiles = new Set(
+      db.prepare('SELECT profile FROM plans').all().map(p => String(p.profile || '').trim().toLowerCase())
+    );
+    const insert = db.prepare('INSERT INTO plans (id, name, down, up, price, profile) VALUES (?, ?, ?, ?, ?, ?)');
+    const importedPlans = [];
+    let skipped = 0;
+
+    profiles.forEach((prof, idx) => {
+      const key = prof.name.toLowerCase();
+      if (existingProfiles.has(key)) {
+        skipped++;
+        return;
+      }
+      existingProfiles.add(key);
+      const id = `p${Date.now()}${idx}`;
+      insert.run(id, prof.name, prof.down, prof.up, defaultPrice, prof.name);
+      importedPlans.push(mapPlanRow(db.prepare('SELECT * FROM plans WHERE id = ?').get(id)));
+    });
+
+    addEventLog('OK', `[IMPORTAR PLANES ${node.name}] ${importedPlans.length} importados, ${skipped} omitidos (default o existentes)`);
+    res.json({ ok: true, imported: importedPlans.length, skipped, totalFound: profiles.length, plans: importedPlans });
+  } catch (err) {
+    const msg = mikrotik.formatRouterError(err);
+    addEventLog('ALERT', `[IMPORTAR PLANES ${node.name}] Error: ${msg}`);
+    res.status(502).json({ ok: false, error: msg });
+  }
+});
+
+router.post('/nodes/:id/import-clients', requireRole('admin'), async (req, res) => {
+  const node = db.prepare('SELECT * FROM nodes WHERE id = ?').get(req.params.id);
+  if (!node) return res.status(404).json({ error: 'Nodo no encontrado' });
+  const b = req.body || {};
+  const plans = db.prepare('SELECT * FROM plans ORDER BY price ASC').all();
+  const fallbackPlan = plans.find(p => p.id === b.defaultPlanId) || plans[0];
+  if (!fallbackPlan) {
+    return res.status(400).json({ error: 'Debes crear o importar al menos un plan antes de importar clientes.' });
+  }
+
+  try {
+    const secrets = await mikrotik.fetchNodePppSecrets(node);
+    const existingUsers = new Set(
+      db.prepare('SELECT ppp_user FROM clients WHERE node_id = ?').all(node.id)
+        .map(c => String(c.ppp_user || '').trim().toLowerCase())
+    );
+    const cutDay = Number(b.cutDay || 15);
+    const now = new Date();
+    const nextCutDate = new Date(now.getFullYear(), now.getMonth(), cutDay).toISOString().slice(0, 10);
+
+    const insert = db.prepare(`
+      INSERT INTO clients (id, name, doc, phone, address, node_id, plan_id, service_type, ppp_user, ip, cut_day, next_cut, balance, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    const importedClients = [];
+    let skipped = 0;
+
+    secrets.forEach((sec, idx) => {
+      const userKey = sec.pppUser.toLowerCase();
+      if (existingUsers.has(userKey)) {
+        skipped++;
+        return;
+      }
+      existingUsers.add(userKey);
+      const matchedPlan = plans.find(p => String(p.profile || '').trim().toLowerCase() === sec.profile.toLowerCase()) || fallbackPlan;
+      const status = sec.disabled ? 'cortado' : 'activo';
+      const balance = status === 'cortado' ? matchedPlan.price : 0;
+      const id = `c${Date.now()}${idx}`;
+      const displayName = sec.comment || sec.pppUser;
+
+      insert.run(
+        id, displayName, 'S/N', '', node.location || '', node.id, matchedPlan.id,
+        'PPPoE', sec.pppUser, sec.ip || '', cutDay, nextCutDate, balance, status
+      );
+      importedClients.push(mapClientRow(db.prepare('SELECT * FROM clients WHERE id = ?').get(id)));
+    });
+
+    addEventLog('OK', `[IMPORTAR CLIENTES ${node.name}] ${importedClients.length} secrets importados, ${skipped} ya existentes`);
+    res.json({ ok: true, imported: importedClients.length, skipped, totalFound: secrets.length, clients: importedClients });
+  } catch (err) {
+    const msg = mikrotik.formatRouterError(err);
+    addEventLog('ALERT', `[IMPORTAR CLIENTES ${node.name}] Error: ${msg}`);
+    res.status(502).json({ ok: false, error: msg });
+  }
+});
+
 // ==================== TELEMETRÍA EN VIVO ====================
 router.get('/telemetry', async (req, res) => {
   const nodes = db.prepare('SELECT * FROM nodes ORDER BY id').all();

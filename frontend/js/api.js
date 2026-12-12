@@ -93,6 +93,18 @@
         body: JSON.stringify(payload)
       });
     },
+    importPlansFromNode(id, payload) {
+      return request(`/nodes/${encodeURIComponent(id)}/import-plans`, {
+        method: 'POST',
+        body: JSON.stringify(payload || {})
+      });
+    },
+    importClientsFromNode(id, payload) {
+      return request(`/nodes/${encodeURIComponent(id)}/import-clients`, {
+        method: 'POST',
+        body: JSON.stringify(payload || {})
+      });
+    },
     createPlan(payload) {
       return request('/plans', { method: 'POST', body: JSON.stringify(payload) });
     },

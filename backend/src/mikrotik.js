@@ -451,6 +451,71 @@ async function provisionPppoeServerOnNode(node, config = {}, plans = []) {
   });
 }
 
+function parseSpeedTokenMbps(token, fallback = 10) {
+  if (!token) return fallback;
+  const s = String(token).trim();
+  const num = parseFloat(s);
+  if (Number.isNaN(num) || num <= 0) return fallback;
+  if (/[gG]$/.test(s)) return Math.round(num * 1000);
+  if (/[mM]$/.test(s)) return Math.round(num);
+  if (/[kK]$/.test(s)) return Math.max(1, Math.round(num / 1000));
+  return Math.max(1, Math.round(num / 1_000_000));
+}
+
+function parseMikrotikRateLimit(rateLimit) {
+  if (!rateLimit) return { up: 10, down: 20 };
+  const mainPart = String(rateLimit).trim().split(/\s+/)[0] || '';
+  const [rx, tx] = mainPart.split('/');
+  const up = parseSpeedTokenMbps(rx, 10);
+  const down = parseSpeedTokenMbps(tx || rx, up * 2);
+  return { up, down };
+}
+
+async function fetchNodePppProfiles(node) {
+  if (IS_MOCK || !node) {
+    return [
+      { name: 'PPP-HOGAR-20M', rateLimit: '10M/20M', up: 10, down: 20 },
+      { name: 'PPP-HOGAR-50M', rateLimit: '25M/50M', up: 25, down: 50 }
+    ];
+  }
+  return withRouter(node, async (conn) => {
+    const rows = await conn.write('/ppp/profile/print');
+    const excluded = new Set(['default', 'default-encryption']);
+    return (rows || [])
+      .filter(r => r.name && !excluded.has(String(r.name).trim().toLowerCase()))
+      .map(r => {
+        const { up, down } = parseMikrotikRateLimit(r['rate-limit']);
+        return {
+          name: String(r.name).trim(),
+          rateLimit: r['rate-limit'] || '',
+          up,
+          down
+        };
+      });
+  });
+}
+
+async function fetchNodePppSecrets(node) {
+  if (IS_MOCK || !node) {
+    return [
+      { pppUser: 'cliente.demo1', profile: 'PPP-HOGAR-20M', ip: '', comment: 'Cliente Demo 1', disabled: false }
+    ];
+  }
+  return withRouter(node, async (conn) => {
+    const rows = await conn.write('/ppp/secret/print');
+    return (rows || [])
+      .filter(r => r.name)
+      .map(r => ({
+        pppUser: String(r.name).trim(),
+        profile: String(r.profile || 'default').trim(),
+        ip: String(r['remote-address'] || '').trim(),
+        comment: String(r.comment || '').trim(),
+        disabled: String(r.disabled || 'false').toLowerCase() === 'true',
+        service: String(r.service || 'pppoe').trim()
+      }));
+  });
+}
+
 module.exports = {
   IS_MOCK,
   formatRouterError,
@@ -462,6 +527,8 @@ module.exports = {
   provisionClientOnNode,
   deprovisionClientOnNode,
   provisionPppoeServerOnNode,
+  fetchNodePppProfiles,
+  fetchNodePppSecrets,
   syncWireGuardPeerOnVps,
   removeWireGuardPeerOnVps,
   syncNodeAddressList

@@ -428,6 +428,11 @@
                 <option value="todos">Nodo: Todos</option>
               </select>
 
+              <button id="openImportClientsBtn" type="button"
+                class="px-3.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-400 font-semibold text-sm whitespace-nowrap transition">
+                📥 Importar MikroTik
+              </button>
+
               <button id="openNewClientBtn" type="button"
                 class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm shadow-md shadow-sky-500/20 whitespace-nowrap transition active:scale-[0.98]">
                 + Nuevo Cliente
@@ -467,10 +472,16 @@
               <h3 class="font-bold text-base">Perfiles de Velocidad y Tarifas</h3>
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Sincronizados con PPP Profiles y Simple Queues en los routers MikroTik.</p>
             </div>
-            <button id="openNewPlanBtn" type="button"
-              class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm shadow-md shadow-sky-500/20 self-start sm:self-auto transition">
-              + Nuevo Plan
-            </button>
+            <div class="flex items-center gap-2 self-start sm:self-auto">
+              <button id="openImportPlansBtn" type="button"
+                class="px-3.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-400 font-semibold text-sm transition">
+                📥 Importar Perfiles
+              </button>
+              <button id="openNewPlanBtn" type="button"
+                class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm shadow-md shadow-sky-500/20 transition">
+                + Nuevo Plan
+              </button>
+            </div>
           </div>
 
           <div id="plansGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -1424,6 +1435,70 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
     </div>
   </div>
 
+  <!-- ==================== MODAL: IMPORTAR PLANES DESDE MIKROTIK ==================== -->
+  <div id="modalImportPlans" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <div>
+          <h3 class="text-base font-bold">Importar Perfiles PPPoE</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Lee los perfiles del MikroTik excluyendo <code>default</code> y <code>default-encryption</code>.</p>
+        </div>
+        <button type="button" onclick="closeModal('modalImportPlans')" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form id="importPlansForm" class="mt-4 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nodo MikroTik Origen</label>
+          <select id="impPlanNode" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Precio base por defecto (USD)</label>
+          <input type="number" step="0.01" id="impPlanPrice" required value="20"
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+          <p class="text-[11px] text-slate-400 mt-1">Luego puedes editar el precio individual de cada plan importado.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modalImportPlans')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-xs font-medium">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold">📥 Importar Perfiles</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: IMPORTAR CLIENTES (SECRETS) DESDE MIKROTIK ==================== -->
+  <div id="modalImportClients" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <div>
+          <h3 class="text-base font-bold">Importar Clientes (PPP Secrets)</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Importa los secrets activos/deshabilitados sin duplicar usuarios existentes.</p>
+        </div>
+        <button type="button" onclick="closeModal('modalImportClients')" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form id="importClientsForm" class="mt-4 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nodo MikroTik Origen</label>
+          <select id="impClientNode" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Plan por defecto (si el perfil no coincide)</label>
+          <select id="impClientPlan" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Día de Corte por defecto</label>
+          <select id="impClientCutDay" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm">
+            <option value="5">Día 5</option>
+            <option value="15" selected>Día 15</option>
+            <option value="25">Día 25</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modalImportClients')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-xs font-medium">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold">📥 Importar Secrets</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== TOAST DE NOTIFICACIONES ==================== -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
@@ -1839,6 +1914,10 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
 
       const newClientBtn = document.getElementById('openNewClientBtn');
       if (newClientBtn) newClientBtn.style.display = isCobrador ? 'none' : '';
+      const importClientsBtn = document.getElementById('openImportClientsBtn');
+      if (importClientsBtn) importClientsBtn.style.display = (role === 'admin') ? '' : 'none';
+      const importPlansBtn = document.getElementById('openImportPlansBtn');
+      if (importPlansBtn) importPlansBtn.style.display = (role === 'admin') ? '' : 'none';
       const cdDeleteBtn = document.getElementById('cdDeleteBtn');
       if (cdDeleteBtn) cdDeleteBtn.style.display = (role === 'admin') ? '' : 'none';
 
@@ -2289,6 +2368,72 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
         `;
       }).join('');
     }
+
+    document.getElementById('openImportPlansBtn').addEventListener('click', () => {
+      if (!state.nodes.length) {
+        showToast('Primero agrega un nodo MikroTik.', 'warning');
+        return;
+      }
+      document.getElementById('impPlanNode').innerHTML = state.nodes.map(n => `<option value="${n.id}">${n.name} (${n.wgIp})</option>`).join('');
+      openModal('modalImportPlans');
+    });
+
+    document.getElementById('importPlansForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!backendOnline) {
+        showToast('Requiere conexión con el servidor NOC', 'warning');
+        return;
+      }
+      const nodeId = document.getElementById('impPlanNode').value;
+      const defaultPrice = Number(document.getElementById('impPlanPrice').value || 20);
+      try {
+        const res = await window.NocAPI.importPlansFromNode(nodeId, { defaultPrice });
+        if (Array.isArray(res.plans) && res.plans.length) {
+          state.plans.push(...res.plans);
+        }
+        closeModal('modalImportPlans');
+        renderAll();
+        showToast(`Planes importados: ${res.imported} · Omitidos: ${res.skipped}`, 'success');
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('openImportClientsBtn').addEventListener('click', () => {
+      if (!state.nodes.length) {
+        showToast('Primero agrega un nodo MikroTik.', 'warning');
+        return;
+      }
+      if (!state.plans.length) {
+        showToast('Primero crea o importa al menos un plan.', 'warning');
+        return;
+      }
+      document.getElementById('impClientNode').innerHTML = state.nodes.map(n => `<option value="${n.id}">${n.name} (${n.wgIp})</option>`).join('');
+      document.getElementById('impClientPlan').innerHTML = state.plans.map(p => `<option value="${p.id}">${p.name} (${p.profile})</option>`).join('');
+      openModal('modalImportClients');
+    });
+
+    document.getElementById('importClientsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!backendOnline) {
+        showToast('Requiere conexión con el servidor NOC', 'warning');
+        return;
+      }
+      const nodeId = document.getElementById('impClientNode').value;
+      const defaultPlanId = document.getElementById('impClientPlan').value;
+      const cutDay = Number(document.getElementById('impClientCutDay').value || 15);
+      try {
+        const res = await window.NocAPI.importClientsFromNode(nodeId, { defaultPlanId, cutDay });
+        if (Array.isArray(res.clients) && res.clients.length) {
+          state.clients.unshift(...res.clients);
+        }
+        closeModal('modalImportClients');
+        renderAll();
+        showToast(`Clientes importados: ${res.imported} · Ya existentes: ${res.skipped}`, 'success');
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    });
 
     document.getElementById('openNewPlanBtn').addEventListener('click', () => {
       document.getElementById('modalPlanTitle').textContent = 'Nuevo Plan de Servicio';
