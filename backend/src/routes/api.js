@@ -56,6 +56,17 @@ function mapNodeRow(r, includeSecret = false) {
   return obj;
 }
 
+function mapPlanRow(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    down: r.down,
+    up: r.up,
+    price: r.price,
+    profile: r.profile
+  };
+}
+
 function mapClientRow(r) {
   return {
     id: r.id,
