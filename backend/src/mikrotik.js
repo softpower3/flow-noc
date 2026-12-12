@@ -140,23 +140,41 @@ async function setClientCutStatus(node, client, cut) {
     return { ok: true, mode: 'mock', action: cut ? 'cut' : 'restore' };
   }
 
-  return withRouter(node, async (conn) => {
-    const existing = await conn.write('/ip/firewall/address-list/print', [
-      '?list=morosos',
-      `?address=${client.ip}`
-    ]);
+  const clientIp = client.ip ? String(client.ip).trim() : '';
 
-    if (cut) {
-      if (!existing || existing.length === 0) {
-        await conn.write('/ip/firewall/address-list/add', [
-          '=list=morosos',
-          `=address=${client.ip}`,
-          `=comment=${client.name} - Corte NOC`
+  return withRouter(node, async (conn) => {
+    if (clientIp) {
+      const existing = await conn.write('/ip/firewall/address-list/print', [
+        '?list=morosos',
+        `?address=${clientIp}`
+      ]);
+
+      if (cut) {
+        if (!existing || existing.length === 0) {
+          await conn.write('/ip/firewall/address-list/add', [
+            '=list=morosos',
+            `=address=${clientIp}`,
+            `=comment=${client.name} - Corte NOC`
+          ]);
+        }
+      } else if (existing && existing.length > 0) {
+        for (const item of existing) {
+          await conn.write('/ip/firewall/address-list/remove', [`=.id=${item['.id']}`]);
+        }
+      }
+    } else if (client.service_type === 'PPPoE' && client.ppp_user) {
+      const secrets = await conn.write('/ppp/secret/print', [`?name=${client.ppp_user}`]);
+      if (secrets && secrets.length > 0) {
+        await conn.write('/ppp/secret/set', [
+          `=.id=${secrets[0]['.id']}`,
+          `=disabled=${cut ? 'yes' : 'no'}`
         ]);
       }
-    } else if (existing && existing.length > 0) {
-      for (const item of existing) {
-        await conn.write('/ip/firewall/address-list/remove', [`=.id=${item['.id']}`]);
+      if (cut) {
+        const actives = await conn.write('/ppp/active/print', [`?name=${client.ppp_user}`]);
+        for (const act of (actives || [])) {
+          await conn.write('/ppp/active/remove', [`=.id=${act['.id']}`]);
+        }
       }
     }
 
@@ -165,23 +183,27 @@ async function setClientCutStatus(node, client, cut) {
 }
 
 async function pingClientFromNode(node, ip) {
+  const targetIp = ip ? String(ip).trim() : '';
+  if (!targetIp) {
+    return { ok: false, error: 'El cliente no tiene una IP fija asignada (usa PPPoE/DHCP dinámico).' };
+  }
   if (IS_MOCK || !node) {
     return {
       ok: true,
       mode: 'mock',
-      output: `[admin@${node ? node.name : 'MikroTik'}] > /ping ${ip} count=5\n  SEQ HOST                                     SIZE TTL TIME       STATUS\n    0 ${ip.padEnd(40)} 56  64 4ms210us\n    1 ${ip.padEnd(40)} 56  64 3ms890us\n    2 ${ip.padEnd(40)} 56  64 5ms102us\n    3 ${ip.padEnd(40)} 56  64 4ms015us\n    4 ${ip.padEnd(40)} 56  64 3ms940us\n    sent=5 received=5 packet-loss=0% min-rtt=3ms890us avg-rtt=4ms231us max-rtt=5ms102us`
+      output: `[admin@${node ? node.name : 'MikroTik'}] > /ping ${targetIp} count=5\n  SEQ HOST                                     SIZE TTL TIME       STATUS\n    0 ${targetIp.padEnd(40)} 56  64 4ms210us\n    1 ${targetIp.padEnd(40)} 56  64 3ms890us\n    2 ${targetIp.padEnd(40)} 56  64 5ms102us\n    3 ${targetIp.padEnd(40)} 56  64 4ms015us\n    4 ${targetIp.padEnd(40)} 56  64 3ms940us\n    sent=5 received=5 packet-loss=0% min-rtt=3ms890us avg-rtt=4ms231us max-rtt=5ms102us`
     };
   }
 
   return withRouter(node, async (conn) => {
-    const rows = await conn.write('/ping', [`=address=${ip}`, '=count=5']);
+    const rows = await conn.write('/ping', [`=address=${targetIp}`, '=count=5']);
     const lines = rows.map((r, idx) =>
-      `    ${idx} ${(r.host || ip).padEnd(40)} ${r.size || 56}  ${r.ttl || 64} ${r.time || 'timeout'}  ${r.status || ''}`
+      `    ${idx} ${(r.host || targetIp).padEnd(40)} ${r.size || 56}  ${r.ttl || 64} ${r.time || 'timeout'}  ${r.status || ''}`
     );
     return {
       ok: true,
       mode: 'live',
-      output: `[admin@${node.name}] > /ping ${ip} count=5\n  SEQ HOST                                     SIZE TTL TIME       STATUS\n${lines.join('\n')}`
+      output: `[admin@${node.name}] > /ping ${targetIp} count=5\n  SEQ HOST                                     SIZE TTL TIME       STATUS\n${lines.join('\n')}`
     };
   });
 }
@@ -191,25 +213,30 @@ async function provisionClientOnNode(node, client, plan) {
     return { ok: true, mode: 'mock' };
   }
 
+  const clientIp = client.ip ? String(client.ip).trim() : '';
+
   return withRouter(node, async (conn) => {
     if (client.service_type === 'PPPoE') {
       const secrets = await conn.write('/ppp/secret/print', [`?name=${client.ppp_user}`]);
       if (!secrets || secrets.length === 0) {
-        await conn.write('/ppp/secret/add', [
+        const params = [
           `=name=${client.ppp_user}`,
           '=password=123456',
           '=service=pppoe',
           `=profile=${plan ? plan.profile : 'default'}`,
-          `=remote-address=${client.ip}`,
           `=comment=${client.name} (${client.doc})`
-        ]);
+        ];
+        if (clientIp) {
+          params.push(`=remote-address=${clientIp}`);
+        }
+        await conn.write('/ppp/secret/add', params);
       }
-    } else if (client.service_type === 'IP Estática' && plan) {
+    } else if (client.service_type === 'IP Estática' && plan && clientIp) {
       const queues = await conn.write('/queue/simple/print', [`?name=${client.ppp_user}`]);
       if (!queues || queues.length === 0) {
         await conn.write('/queue/simple/add', [
           `=name=${client.ppp_user}`,
-          `=target=${client.ip}/32`,
+          `=target=${clientIp}/32`,
           `=max-limit=${plan.up}M/${plan.down}M`,
           `=comment=${client.name}`
         ]);
@@ -234,18 +261,20 @@ async function syncNodeAddressList(node, cutClients) {
   if (IS_MOCK || !node) {
     return { ok: true, mode: 'mock', synced: cutClients.length };
   }
+  const clientsWithIp = cutClients.filter(c => Boolean(c.ip && String(c.ip).trim()));
   return withRouter(node, async (conn) => {
     const existing = await conn.write('/ip/firewall/address-list/print', ['?list=morosos']);
     const existingIps = new Set((existing || []).map(r => r.address));
-    const targetIps = new Set(cutClients.map(c => c.ip));
+    const targetIps = new Set(clientsWithIp.map(c => c.ip.trim()));
     let added = 0;
     let removed = 0;
 
-    for (const c of cutClients) {
-      if (!existingIps.has(c.ip)) {
+    for (const c of clientsWithIp) {
+      const ip = c.ip.trim();
+      if (!existingIps.has(ip)) {
         await conn.write('/ip/firewall/address-list/add', [
           '=list=morosos',
-          `=address=${c.ip}`,
+          `=address=${ip}`,
           `=comment=${c.name} - Sync NOC`
         ]);
         added++;

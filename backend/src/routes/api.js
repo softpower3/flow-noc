@@ -420,12 +420,14 @@ router.post('/clients', async (req, res) => {
   const status = b.status || 'activo';
   const balance = status === 'activo' ? 0 : (plan ? plan.price : 0);
 
+  const clientIp = b.ip ? String(b.ip).trim() : '';
+
   db.prepare(`
     INSERT INTO clients (id, name, doc, phone, address, node_id, plan_id, service_type, ppp_user, ip, cut_day, next_cut, balance, status)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id, b.name, b.doc, b.phone, b.address || '', b.nodeId, b.planId,
-    b.serviceType || 'PPPoE', b.pppUser, b.ip, cutDay, nextCutDate, balance, status
+    b.serviceType || 'PPPoE', b.pppUser, clientIp, cutDay, nextCutDate, balance, status
   );
 
   const clientRow = db.prepare('SELECT * FROM clients WHERE id = ?').get(id);
@@ -438,7 +440,7 @@ router.post('/clients', async (req, res) => {
     addEventLog('ALERT', `[PROVISION] Error en ${node ? node.name : 'MikroTik'} para ${b.name}: ${err.message}`);
   }
 
-  addEventLog('OK', `[ALTA] Abonado ${b.name} (${b.ip}) aprovisionado en ${node ? node.name : 'red'}`);
+  addEventLog('OK', `[ALTA] Abonado ${b.name} (${clientIp || b.pppUser || 'DHCP'}) aprovisionado en ${node ? node.name : 'red'}`);
   res.status(201).json(mapClientRow(clientRow));
 });
 
@@ -488,10 +490,11 @@ router.post('/clients/:id/toggle-cut', async (req, res) => {
   db.prepare('UPDATE clients SET status = ?, balance = ? WHERE id = ?').run(nextStatus, nextBalance, client.id);
 
   const nodeName = node ? node.name : 'MikroTik';
+  const targetLabel = client.ip || client.ppp_user || client.name;
   if (shouldCut) {
-    addEventLog('ALERT', `[API ${nodeName}] Agregado ${client.ip} (${client.name}) a address-list "morosos"`);
+    addEventLog('ALERT', `[API ${nodeName}] Suspendido ${targetLabel} (${client.name})`);
   } else {
-    addEventLog('OK', `[API ${nodeName}] Removido ${client.ip} (${client.name}) de address-list "morosos"`);
+    addEventLog('OK', `[API ${nodeName}] Reactivado ${targetLabel} (${client.name})`);
   }
 
   res.json(mapClientRow(db.prepare('SELECT * FROM clients WHERE id = ?').get(client.id)));
