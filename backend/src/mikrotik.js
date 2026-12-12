@@ -2,14 +2,13 @@ const crypto = require('crypto');
 const { RouterOSAPI } = require('node-routeros');
 const { Channel } = require('node-routeros/dist/Channel');
 
-// RouterOS v7 responde "!empty" cuando un /print no tiene filas; node-routeros 1.6.9 lo trata como UNKNOWNREPLY.
-const origOnUnknown = Channel.prototype.onUnknown;
-Channel.prototype.onUnknown = function (reply) {
-  if (reply === '!empty') {
-    this.emit('done', this.data || []);
+// RouterOS v7 responde "!empty" seguido de "!done" cuando un /print no tiene filas; ignoramos "!empty" para que "!done" cierre el canal con [].
+const origProcessPacket = Channel.prototype.processPacket;
+Channel.prototype.processPacket = function (packet) {
+  if (packet && packet[0] === '!empty') {
     return;
   }
-  return origOnUnknown.call(this, reply);
+  return origProcessPacket.call(this, packet);
 };
 
 function formatRouterError(err) {
