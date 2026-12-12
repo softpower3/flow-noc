@@ -516,6 +516,55 @@ async function fetchNodePppSecrets(node) {
   });
 }
 
+async function syncPlanProfileOnNode(node, plan) {
+  if (IS_MOCK || !node || !plan || !plan.profile) {
+    return { ok: true, mode: 'mock' };
+  }
+  const { localAddress } = deriveSubnetDefaults(node.lan_subnet);
+  const rateLimit = `${plan.up}M/${plan.down}M`;
+
+  return withRouter(node, async (conn) => {
+    const pools = await conn.write('/ip/pool/print');
+    const pppPool = (pools || []).find(p => String(p.name || '').startsWith('pool-')) || (pools && pools[0]);
+
+    const existing = await conn.write('/ppp/profile/print', [`?name=${plan.profile}`]);
+    if (!existing || existing.length === 0) {
+      const params = [
+        `=name=${plan.profile}`,
+        `=local-address=${localAddress}`,
+        `=rate-limit=${rateLimit}`,
+        '=only-one=yes',
+        `=comment=Plan ${plan.name} (NOC)`
+      ];
+      if (pppPool && pppPool.name) {
+        params.push(`=remote-address=${pppPool.name}`);
+      }
+      await conn.write('/ppp/profile/add', params);
+    } else {
+      await conn.write('/ppp/profile/set', [
+        `=.id=${existing[0]['.id']}`,
+        `=rate-limit=${rateLimit}`,
+        `=comment=Plan ${plan.name} (NOC)`
+      ]);
+    }
+
+    return { ok: true, mode: 'live', profile: plan.profile };
+  });
+}
+
+async function removePlanProfileOnNode(node, profileName) {
+  if (IS_MOCK || !node || !profileName) {
+    return { ok: true, mode: 'mock' };
+  }
+  return withRouter(node, async (conn) => {
+    const existing = await conn.write('/ppp/profile/print', [`?name=${profileName}`]);
+    for (const row of (existing || [])) {
+      await conn.write('/ppp/profile/remove', [`=.id=${row['.id']}`]);
+    }
+    return { ok: true, mode: 'live' };
+  });
+}
+
 module.exports = {
   IS_MOCK,
   formatRouterError,
@@ -527,6 +576,8 @@ module.exports = {
   provisionClientOnNode,
   deprovisionClientOnNode,
   provisionPppoeServerOnNode,
+  syncPlanProfileOnNode,
+  removePlanProfileOnNode,
   fetchNodePppProfiles,
   fetchNodePppSecrets,
   syncWireGuardPeerOnVps,

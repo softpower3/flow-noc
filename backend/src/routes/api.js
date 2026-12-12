@@ -574,23 +574,48 @@ router.get('/telemetry', async (req, res) => {
 });
 
 // ==================== PLANES ====================
-router.post('/plans', requireRole('admin'), (req, res) => {
+router.post('/plans', requireRole('admin'), async (req, res) => {
   const b = req.body || {};
   const id = 'p' + Date.now();
   db.prepare('INSERT INTO plans (id, name, down, up, price, profile) VALUES (?, ?, ?, ?, ?, ?)')
     .run(id, b.name, Number(b.down), Number(b.up), Number(b.price), b.profile);
-  res.status(201).json(db.prepare('SELECT * FROM plans WHERE id = ?').get(id));
+  const plan = db.prepare('SELECT * FROM plans WHERE id = ?').get(id);
+
+  const nodes = db.prepare('SELECT * FROM nodes').all();
+  let synced = 0;
+  for (const node of nodes) {
+    try {
+      await mikrotik.syncPlanProfileOnNode(node, plan);
+      synced++;
+    } catch (err) {
+      addEventLog('WARN', `[PLAN ${node.name}] No se pudo crear perfil "${plan.profile}": ${mikrotik.formatRouterError(err)}`);
+    }
+  }
+  addEventLog('OK', `[PLAN] "${plan.name}" (${plan.profile}) creado y sincronizado en ${synced}/${nodes.length} nodos`);
+  res.status(201).json({ ...plan, syncSummary: { synced, total: nodes.length } });
 });
 
-router.put('/plans/:id', requireRole('admin'), (req, res) => {
+router.put('/plans/:id', requireRole('admin'), async (req, res) => {
   const b = req.body || {};
   const info = db.prepare('UPDATE plans SET name = ?, down = ?, up = ?, price = ?, profile = ? WHERE id = ?')
     .run(b.name, Number(b.down), Number(b.up), Number(b.price), b.profile, req.params.id);
   if (info.changes === 0) return res.status(404).json({ error: 'Plan no encontrado' });
-  res.json(db.prepare('SELECT * FROM plans WHERE id = ?').get(req.params.id));
+  const plan = db.prepare('SELECT * FROM plans WHERE id = ?').get(req.params.id);
+
+  const nodes = db.prepare('SELECT * FROM nodes').all();
+  let synced = 0;
+  for (const node of nodes) {
+    try {
+      await mikrotik.syncPlanProfileOnNode(node, plan);
+      synced++;
+    } catch (err) {
+      addEventLog('WARN', `[PLAN ${node.name}] No se pudo actualizar perfil "${plan.profile}": ${mikrotik.formatRouterError(err)}`);
+    }
+  }
+  res.json({ ...plan, syncSummary: { synced, total: nodes.length } });
 });
 
-router.delete('/plans/:id', requireRole('admin'), (req, res) => {
+router.delete('/plans/:id', requireRole('admin'), async (req, res) => {
   const existing = db.prepare('SELECT * FROM plans WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Plan no encontrado' });
   const assigned = db.prepare('SELECT COUNT(*) AS c FROM clients WHERE plan_id = ?').get(req.params.id).c;
@@ -598,6 +623,14 @@ router.delete('/plans/:id', requireRole('admin'), (req, res) => {
     return res.status(400).json({ error: `No se puede eliminar este plan porque tiene ${assigned} cliente(s) asignado(s).` });
   }
   db.prepare('DELETE FROM plans WHERE id = ?').run(req.params.id);
+  const nodes = db.prepare('SELECT * FROM nodes').all();
+  for (const node of nodes) {
+    try {
+      await mikrotik.removePlanProfileOnNode(node, existing.profile);
+    } catch (_) {
+      // Si el nodo está offline o el perfil está en uso en el router, no bloquea el borrado en BD
+    }
+  }
   addEventLog('WARN', `[PLAN] Plan "${existing.name}" (${existing.profile}) eliminado`);
   res.json({ ok: true });
 });
