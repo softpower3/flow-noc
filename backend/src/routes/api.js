@@ -297,7 +297,7 @@ router.post('/wg/keygen', (req, res) => {
 });
 
 // ==================== NODOS MIKROTIK ====================
-router.post('/nodes', requireRole('admin'), (req, res) => {
+router.post('/nodes', requireRole('admin'), async (req, res) => {
   const b = req.body || {};
   const id = 'n' + Date.now();
   db.prepare(`
@@ -320,7 +320,26 @@ router.post('/nodes', requireRole('admin'), (req, res) => {
   );
   addEventLog('OK', `[NUEVO NODO] ${b.name} registrado en WireGuard (${b.wgIp})`);
   const row = db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
-  res.status(201).json(mapNodeRow(row, false));
+  const responseNode = mapNodeRow(row, false);
+
+  if (b.createPppoeServer) {
+    const plans = db.prepare('SELECT * FROM plans ORDER BY price ASC').all();
+    try {
+      const pppoeResult = await mikrotik.provisionPppoeServerOnNode(row, {
+        iface: b.pppoeIface,
+        serviceName: b.pppoeServiceName,
+        poolRange: b.pppoePoolRange,
+        localAddress: b.pppoeLocalIp
+      }, plans);
+      responseNode.pppoeResult = pppoeResult;
+      addEventLog('OK', `[PPPoE ${row.name}] Servidor "${pppoeResult.serviceName}" en ${pppoeResult.iface} + ${pppoeResult.profilesSynced} perfiles creados`);
+    } catch (err) {
+      responseNode.pppoeError = err.message;
+      addEventLog('WARN', `[PPPoE ${row.name}] Nodo creado, pero PPPoE pendiente: ${err.message}`);
+    }
+  }
+
+  res.status(201).json(responseNode);
 });
 
 router.put('/nodes/:id', requireRole('admin'), (req, res) => {
@@ -376,6 +395,20 @@ router.post('/nodes/:id/test', async (req, res) => {
   } catch (err) {
     db.prepare('UPDATE nodes SET status = ? WHERE id = ?').run('offline', node.id);
     addEventLog('ALERT', `[API ${node.name}] Error de conexión: ${err.message}`);
+    res.status(502).json({ ok: false, error: err.message });
+  }
+});
+
+router.post('/nodes/:id/provision-pppoe', requireRole('admin'), async (req, res) => {
+  const node = db.prepare('SELECT * FROM nodes WHERE id = ?').get(req.params.id);
+  if (!node) return res.status(404).json({ error: 'Nodo no encontrado' });
+  const plans = db.prepare('SELECT * FROM plans ORDER BY price ASC').all();
+  try {
+    const result = await mikrotik.provisionPppoeServerOnNode(node, req.body || {}, plans);
+    addEventLog('OK', `[PPPoE ${node.name}] Servidor "${result.serviceName}" en ${result.iface} + ${result.profilesSynced} perfiles sincronizados (${result.mode})`);
+    res.json(result);
+  } catch (err) {
+    addEventLog('ALERT', `[PPPoE ${node.name}] Error desplegando PPPoE: ${err.message}`);
     res.status(502).json({ ok: false, error: err.message });
   }
 });

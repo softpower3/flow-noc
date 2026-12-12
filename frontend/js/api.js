@@ -87,6 +87,12 @@
     testNode(id) {
       return request(`/nodes/${encodeURIComponent(id)}/test`, { method: 'POST' });
     },
+    provisionNodePppoe(id, payload) {
+      return request(`/nodes/${encodeURIComponent(id)}/provision-pppoe`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
     createPlan(payload) {
       return request('/plans', { method: 'POST', body: JSON.stringify(payload) });
     },

@@ -246,6 +246,102 @@ async function provisionClientOnNode(node, client, plan) {
   });
 }
 
+function deriveSubnetDefaults(lanSubnet) {
+  const clean = String(lanSubnet || '10.20.0.0/24').split('/')[0].trim();
+  const parts = clean.split('.');
+  if (parts.length === 4) {
+    const prefix = `${parts[0]}.${parts[1]}.${parts[2]}`;
+    return {
+      localAddress: `${prefix}.1`,
+      poolRange: `${prefix}.10-${prefix}.254`
+    };
+  }
+  return {
+    localAddress: '10.20.0.1',
+    poolRange: '10.20.0.10-10.20.0.254'
+  };
+}
+
+async function provisionPppoeServerOnNode(node, config = {}, plans = []) {
+  const defaults = deriveSubnetDefaults(node ? node.lan_subnet : '10.20.0.0/24');
+  const iface = String(config.iface || 'bridge-lan').trim() || 'bridge-lan';
+  const serviceName = String(config.serviceName || 'pppoe-conectate').trim() || 'pppoe-conectate';
+  const poolRange = String(config.poolRange || defaults.poolRange).trim() || defaults.poolRange;
+  const localAddress = String(config.localAddress || defaults.localAddress).trim() || defaults.localAddress;
+  const poolName = `pool-${serviceName}`.replace(/[^a-zA-Z0-9-_]/g, '-');
+
+  if (IS_MOCK || !node) {
+    return {
+      ok: true,
+      mode: 'mock',
+      iface,
+      serviceName,
+      poolName,
+      poolRange,
+      localAddress,
+      profilesSynced: plans.length
+    };
+  }
+
+  return withRouter(node, async (conn) => {
+    const pools = await conn.write('/ip/pool/print', [`?name=${poolName}`]);
+    if (!pools || pools.length === 0) {
+      await conn.write('/ip/pool/add', [
+        `=name=${poolName}`,
+        `=ranges=${poolRange}`
+      ]);
+    }
+
+    let profilesSynced = 0;
+    for (const p of plans) {
+      if (!p.profile) continue;
+      const existingProf = await conn.write('/ppp/profile/print', [`?name=${p.profile}`]);
+      const rateLimit = `${p.up}M/${p.down}M`;
+      if (!existingProf || existingProf.length === 0) {
+        await conn.write('/ppp/profile/add', [
+          `=name=${p.profile}`,
+          `=local-address=${localAddress}`,
+          `=remote-address=${poolName}`,
+          `=rate-limit=${rateLimit}`,
+          '=only-one=yes',
+          `=comment=Plan ${p.name} (NOC)`
+        ]);
+      } else {
+        await conn.write('/ppp/profile/set', [
+          `=.id=${existingProf[0]['.id']}`,
+          `=local-address=${localAddress}`,
+          `=remote-address=${poolName}`,
+          `=rate-limit=${rateLimit}`
+        ]);
+      }
+      profilesSynced++;
+    }
+
+    const servers = await conn.write('/interface/pppoe-server/server/print', [`?service-name=${serviceName}`]);
+    if (!servers || servers.length === 0) {
+      const defaultProfile = plans[0] && plans[0].profile ? plans[0].profile : 'default';
+      await conn.write('/interface/pppoe-server/server/add', [
+        `=service-name=${serviceName}`,
+        `=interface=${iface}`,
+        `=default-profile=${defaultProfile}`,
+        '=one-session-per-host=yes',
+        '=disabled=no'
+      ]);
+    }
+
+    return {
+      ok: true,
+      mode: 'live',
+      iface,
+      serviceName,
+      poolName,
+      poolRange,
+      localAddress,
+      profilesSynced
+    };
+  });
+}
+
 module.exports = {
   IS_MOCK,
   generateWireGuardKeyPair,
@@ -254,6 +350,7 @@ module.exports = {
   setClientCutStatus,
   pingClientFromNode,
   provisionClientOnNode,
+  provisionPppoeServerOnNode,
   syncNodeAddressList
 };
 

@@ -1211,6 +1211,30 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
               </div>
             </div>
           </div>
+
+          <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800">
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="nodeCreatePppoe" class="w-4 h-4 rounded accent-sky-500" />
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-500">Crear Servidor PPPoE + Perfiles de Planes</span>
+            </label>
+            <div id="nodePppoeFields" class="hidden mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Interfaz / Bridge</label>
+                <input type="text" id="nodePppoeIface" value="bridge-lan" placeholder="bridge-lan o ether2"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nombre Servicio</label>
+                <input type="text" id="nodePppoeService" value="pppoe-conectate" placeholder="pppoe-conectate"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Rango Pool IPs</label>
+                <input type="text" id="nodePppoePool" placeholder="10.20.16.10-10.20.16.254"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-xs font-mono" />
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Columna Derecha: Generador de Script en Tiempo Real -->
@@ -1353,6 +1377,48 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
           <button type="button" onclick="closeModal('modalUser')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-xs font-medium">Cancelar</button>
           <button type="submit" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold">Guardar Usuario</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DESPLEGAR SERVIDOR PPPoE EN NODO ==================== -->
+  <div id="modalPppoeDeploy" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <div>
+          <h3 class="text-base font-bold" id="pppoeDeployTitle">Desplegar Servidor PPPoE</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Crea IP Pool, perfiles de todos los planes y PPPoE Server en el router.</p>
+        </div>
+        <button type="button" onclick="closeModal('modalPppoeDeploy')" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form id="pppoeDeployForm" class="mt-4 space-y-3.5">
+        <input type="hidden" id="pppoeDeployNodeId" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Interfaz / Bridge de Clientes</label>
+          <input type="text" id="pppoeDeployIface" required value="bridge-lan" placeholder="bridge-lan, ether2 o vlan100"
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nombre del Servicio PPPoE</label>
+          <input type="text" id="pppoeDeployService" required value="pppoe-conectate"
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Gateway Local (Local Address)</label>
+            <input type="text" id="pppoeDeployLocalIp" required placeholder="10.20.14.1"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Rango Pool IPs</label>
+            <input type="text" id="pppoeDeployPool" required placeholder="10.20.14.10-10.20.14.254"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modalPppoeDeploy')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-xs font-medium">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold">⚡ Desplegar en MikroTik</button>
         </div>
       </form>
     </div>
@@ -2526,14 +2592,47 @@ set api disabled=no port=${apiPort} address=${vpsWgSubnet}
 /user
 add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.isp.name}"`;
 
+      const createPppoe = document.getElementById('nodeCreatePppoe').checked;
+      let pppoeBlock = '';
+      if (createPppoe) {
+        const pIface = document.getElementById('nodePppoeIface').value.trim() || 'bridge-lan';
+        const pService = document.getElementById('nodePppoeService').value.trim() || 'pppoe-conectate';
+        const prefix = subnet.split('/')[0].split('.').slice(0, 3).join('.') || '10.20.16';
+        const pPool = document.getElementById('nodePppoePool').value.trim() || `${prefix}.10-${prefix}.254`;
+        const poolName = `pool-${pService}`;
+        const profileLines = (state.plans || []).map(pl =>
+          `add name=${pl.profile} local-address=${prefix}.1 remote-address=${poolName} rate-limit=${pl.up}M/${pl.down}M only-one=yes`
+        ).join('\n');
+        const defProf = (state.plans && state.plans[0]) ? state.plans[0].profile : 'default';
+        pppoeBlock = `
+
+# 6. IP Pool, Perfiles de Planes y Servidor PPPoE
+/ip pool
+add name=${poolName} ranges=${pPool}
+/ppp profile
+${profileLines || `add name=default-pppoe local-address=${prefix}.1 remote-address=${poolName}`}
+/interface pppoe-server server
+add service-name=${pService} interface=${pIface} default-profile=${defProf} one-session-per-host=yes disabled=no`;
+      }
+
       const vpsCmd = `sudo wg set wg0 peer ${pubKey} allowed-ips ${wgIp}/32,${subnet} && sudo wg-quick save wg0`;
 
-      document.getElementById('rosScriptOutput').textContent = rosScript;
+      document.getElementById('rosScriptOutput').textContent = rosScript + pppoeBlock;
       document.getElementById('vpsCmdOutput').textContent = vpsCmd;
     }
 
-    ['nodeName', 'nodeModel', 'nodeLocation', 'nodeSubnet', 'nodeWgIface', 'nodeWgIp', 'nodeWgPubKey', 'nodeApiUser', 'nodeApiPass', 'nodeApiPort'].forEach(id => {
+    ['nodeName', 'nodeModel', 'nodeLocation', 'nodeSubnet', 'nodeWgIface', 'nodeWgIp', 'nodeWgPubKey', 'nodeApiUser', 'nodeApiPass', 'nodeApiPort', 'nodePppoeIface', 'nodePppoeService', 'nodePppoePool'].forEach(id => {
       document.getElementById(id).addEventListener('input', updateNodeScriptPreview);
+    });
+
+    document.getElementById('nodeCreatePppoe').addEventListener('change', (e) => {
+      document.getElementById('nodePppoeFields').classList.toggle('hidden', !e.target.checked);
+      if (e.target.checked && !document.getElementById('nodePppoePool').value.trim()) {
+        const sub = document.getElementById('nodeSubnet').value.trim() || '10.20.16.0/24';
+        const prefix = sub.split('/')[0].split('.').slice(0, 3).join('.') || '10.20.16';
+        document.getElementById('nodePppoePool').value = `${prefix}.10-${prefix}.254`;
+      }
+      updateNodeScriptPreview();
     });
 
     document.getElementById('generateWgKeysBtn').addEventListener('click', async () => {
@@ -2576,6 +2675,11 @@ add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.is
       document.getElementById('nodeApiUser').value = 'conectate-api';
       document.getElementById('nodeApiPass').value = 'C0n3ct4t3#NOC26';
       document.getElementById('nodeApiPort').value = 8728;
+      document.getElementById('nodeCreatePppoe').checked = false;
+      document.getElementById('nodePppoeFields').classList.add('hidden');
+      document.getElementById('nodePppoeIface').value = 'bridge-lan';
+      document.getElementById('nodePppoeService').value = 'pppoe-conectate';
+      document.getElementById('nodePppoePool').value = '';
       const hint = document.getElementById('nodeWgPrivKeyHint');
       hint.dataset.privKey = '';
       hint.classList.add('hidden');
@@ -2622,7 +2726,11 @@ add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.is
         wgPrivKey: document.getElementById('nodeWgPrivKeyHint').dataset.privKey || (existing ? existing.wgPrivKey : ''),
         apiUser: document.getElementById('nodeApiUser').value.trim(),
         apiPass: document.getElementById('nodeApiPass').value.trim(),
-        apiPort: Number(document.getElementById('nodeApiPort').value || 8728)
+        apiPort: Number(document.getElementById('nodeApiPort').value || 8728),
+        createPppoeServer: document.getElementById('nodeCreatePppoe').checked,
+        pppoeIface: document.getElementById('nodePppoeIface').value.trim(),
+        pppoeServiceName: document.getElementById('nodePppoeService').value.trim(),
+        pppoePoolRange: document.getElementById('nodePppoePool').value.trim()
       };
 
       if (backendOnline) {
@@ -2635,7 +2743,13 @@ add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.is
           } else {
             const created = await window.NocAPI.createNode(payload);
             state.nodes.push(created);
-            showToast(`Nuevo nodo "${created.name}" agregado (${created.wgIp})`, 'success');
+            if (created.pppoeResult && created.pppoeResult.ok) {
+              showToast(`Nodo "${created.name}" + Servidor PPPoE (${created.pppoeResult.profilesSynced} perfiles) creados`, 'success');
+            } else if (created.pppoeError) {
+              showToast(`Nodo "${created.name}" guardado. PPPoE pendiente: ${created.pppoeError}`, 'warning');
+            } else {
+              showToast(`Nuevo nodo "${created.name}" agregado (${created.wgIp})`, 'success');
+            }
           }
           closeModal('modalNode');
           renderAll();
@@ -3006,14 +3120,18 @@ add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.is
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-2 pt-1">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               <button type="button" onclick="testSingleNode('${n.id}')" title="Probar enlace API RouterOS"
                 class="py-2 px-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-500 text-xs font-semibold transition">
                 🔄 Probar
               </button>
+              <button type="button" onclick="openDeployPppoe('${n.id}')" title="Crear Servidor PPPoE y sincronizar perfiles de planes"
+                class="py-2 px-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-400 text-xs font-semibold transition">
+                ⚡ PPPoE
+              </button>
               <button type="button" onclick="openEditNode('${n.id}')" title="Ver y copiar script RouterOS v7"
                 class="py-2 px-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 text-xs font-semibold transition">
-                📜 Script ROS v7
+                📜 Script
               </button>
               <button type="button" onclick="openEditNode('${n.id}')" title="Editar configuración del nodo"
                 class="py-2 px-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold transition">
@@ -3024,6 +3142,41 @@ add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.is
         `;
       }).join('');
     }
+
+    window.openDeployPppoe = function(nodeId) {
+      const n = state.nodes.find(x => x.id === nodeId);
+      if (!n) return;
+      const prefix = (n.lanSubnet || '10.20.14.0/24').split('/')[0].split('.').slice(0, 3).join('.') || '10.20.14';
+      document.getElementById('pppoeDeployTitle').textContent = `PPPoE Server · ${n.name}`;
+      document.getElementById('pppoeDeployNodeId').value = n.id;
+      document.getElementById('pppoeDeployIface').value = 'bridge-lan';
+      document.getElementById('pppoeDeployService').value = 'pppoe-conectate';
+      document.getElementById('pppoeDeployLocalIp').value = `${prefix}.1`;
+      document.getElementById('pppoeDeployPool').value = `${prefix}.10-${prefix}.254`;
+      openModal('modalPppoeDeploy');
+    };
+
+    document.getElementById('pppoeDeployForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!backendOnline) {
+        showToast('Requiere conexión con el servidor NOC', 'warning');
+        return;
+      }
+      const nodeId = document.getElementById('pppoeDeployNodeId').value;
+      const payload = {
+        iface: document.getElementById('pppoeDeployIface').value.trim(),
+        serviceName: document.getElementById('pppoeDeployService').value.trim(),
+        localAddress: document.getElementById('pppoeDeployLocalIp').value.trim(),
+        poolRange: document.getElementById('pppoeDeployPool').value.trim()
+      };
+      try {
+        const res = await window.NocAPI.provisionNodePppoe(nodeId, payload);
+        closeModal('modalPppoeDeploy');
+        showToast(`PPPoE "${res.serviceName}" en ${res.iface} + ${res.profilesSynced} perfiles desplegados`, 'success');
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    });
 
     window.testSingleNode = async function(nodeId) {
       const n = state.nodes.find(x => x.id === nodeId);
