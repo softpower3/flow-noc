@@ -1,0 +1,264 @@
+const crypto = require('crypto');
+const { RouterOSAPI } = require('node-routeros');
+
+const IS_MOCK = String(process.env.MIKROTIK_MOCK || 'false').toLowerCase() === 'true';
+const API_TIMEOUT = Number(process.env.MIKROTIK_TIMEOUT_MS || 4000);
+
+/**
+ * Genera un par de claves criptográficas WireGuard válidas (Curve25519 / X25519 en Base64 de 32 bytes).
+ */
+function generateWireGuardKeyPair() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('x25519', {
+    publicKeyEncoding: { type: 'spki', format: 'der' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'der' }
+  });
+  // Los últimos 32 bytes en DER SPKI/PKCS8 corresponden a la clave raw X25519
+  const rawPub = publicKey.subarray(publicKey.length - 32);
+  const rawPriv = privateKey.subarray(privateKey.length - 32);
+  return {
+    publicKey: rawPub.toString('base64'),
+    privateKey: rawPriv.toString('base64')
+  };
+}
+
+async function withRouter(node, fn) {
+  const conn = new RouterOSAPI({
+    host: node.wg_ip,
+    user: node.api_user,
+    password: node.api_pass,
+    port: Number(node.api_port || 8728),
+    timeout: Math.ceil(API_TIMEOUT / 1000)
+  });
+
+  await conn.connect();
+  try {
+    return await fn(conn);
+  } finally {
+    try {
+      await conn.close();
+    } catch (_) {
+      // ignore close errors
+    }
+  }
+}
+
+async function testNodeConnection(node) {
+  if (IS_MOCK) {
+    const ms = Math.floor(Math.random() * 12) + 7;
+    return {
+      ok: true,
+      mode: 'mock',
+      latencyMs: ms,
+      cpuLoad: node.cpu || '15%',
+      uptime: node.uptime || '14d 02h',
+      boardName: node.model
+    };
+  }
+
+  const start = Date.now();
+  return withRouter(node, async (conn) => {
+    const res = await conn.write('/system/resource/print');
+    const r = res && res[0] ? res[0] : {};
+    return {
+      ok: true,
+      mode: 'live',
+      latencyMs: Date.now() - start,
+      cpuLoad: `${r['cpu-load'] || 0}%`,
+      uptime: r.uptime || '0s',
+      boardName: r['board-name'] || node.model
+    };
+  });
+}
+
+async function getNodeTelemetry(node) {
+  if (IS_MOCK) {
+    const baseCpu = parseInt(node.cpu, 10) || 16;
+    const cpu = Math.min(92, Math.max(6, baseCpu + Math.floor(Math.random() * 9) - 4));
+    const ram = Math.min(88, Math.max(22, cpu + 18));
+    return {
+      online: node.status !== 'offline',
+      mode: 'mock',
+      cpu,
+      ram,
+      rxMbps: Number((Math.random() * 140 + 65).toFixed(1)),
+      txMbps: Number((Math.random() * 45 + 18).toFixed(1)),
+      pingMs: Math.floor(Math.random() * 10) + 8,
+      uptime: node.uptime || '14d 02h'
+    };
+  }
+
+  try {
+    const start = Date.now();
+    return await withRouter(node, async (conn) => {
+      const [resource] = await conn.write('/system/resource/print');
+      const totalMem = Number(resource['total-memory'] || 1);
+      const freeMem = Number(resource['free-memory'] || 0);
+      const ramPct = Math.round(((totalMem - freeMem) / totalMem) * 100);
+
+      let rxMbps = 0;
+      let txMbps = 0;
+      try {
+        const traffic = await conn.write('/interface/monitor-traffic', [
+          `=interface=${node.wan_iface || 'ether1'}`,
+          '=once='
+        ]);
+        if (traffic && traffic[0]) {
+          rxMbps = Number((Number(traffic[0]['rx-bits-per-second'] || 0) / 1_000_000).toFixed(1));
+          txMbps = Number((Number(traffic[0]['tx-bits-per-second'] || 0) / 1_000_000).toFixed(1));
+        }
+      } catch (_) {
+        // Si la interfaz WAN tiene otro nombre, devolvemos 0 sin romper telemetría
+      }
+
+      return {
+        online: true,
+        mode: 'live',
+        cpu: Number(resource['cpu-load'] || 0),
+        ram: ramPct,
+        rxMbps,
+        txMbps,
+        pingMs: Date.now() - start,
+        uptime: resource.uptime || '0s'
+      };
+    });
+  } catch (err) {
+    return {
+      online: false,
+      mode: 'live',
+      cpu: 0,
+      ram: 0,
+      rxMbps: 0,
+      txMbps: 0,
+      pingMs: null,
+      error: err.message
+    };
+  }
+}
+
+async function setClientCutStatus(node, client, cut) {
+  if (IS_MOCK || !node) {
+    return { ok: true, mode: 'mock', action: cut ? 'cut' : 'restore' };
+  }
+
+  return withRouter(node, async (conn) => {
+    const existing = await conn.write('/ip/firewall/address-list/print', [
+      '?list=morosos',
+      `?address=${client.ip}`
+    ]);
+
+    if (cut) {
+      if (!existing || existing.length === 0) {
+        await conn.write('/ip/firewall/address-list/add', [
+          '=list=morosos',
+          `=address=${client.ip}`,
+          `=comment=${client.name} - Corte NOC`
+        ]);
+      }
+    } else if (existing && existing.length > 0) {
+      for (const item of existing) {
+        await conn.write('/ip/firewall/address-list/remove', [`=.id=${item['.id']}`]);
+      }
+    }
+
+    return { ok: true, mode: 'live', action: cut ? 'cut' : 'restore' };
+  });
+}
+
+async function pingClientFromNode(node, ip) {
+  if (IS_MOCK || !node) {
+    return {
+      ok: true,
+      mode: 'mock',
+      output: `[admin@${node ? node.name : 'MikroTik'}] > /ping ${ip} count=5\n  SEQ HOST                                     SIZE TTL TIME       STATUS\n    0 ${ip.padEnd(40)} 56  64 4ms210us\n    1 ${ip.padEnd(40)} 56  64 3ms890us\n    2 ${ip.padEnd(40)} 56  64 5ms102us\n    3 ${ip.padEnd(40)} 56  64 4ms015us\n    4 ${ip.padEnd(40)} 56  64 3ms940us\n    sent=5 received=5 packet-loss=0% min-rtt=3ms890us avg-rtt=4ms231us max-rtt=5ms102us`
+    };
+  }
+
+  return withRouter(node, async (conn) => {
+    const rows = await conn.write('/ping', [`=address=${ip}`, '=count=5']);
+    const lines = rows.map((r, idx) =>
+      `    ${idx} ${(r.host || ip).padEnd(40)} ${r.size || 56}  ${r.ttl || 64} ${r.time || 'timeout'}  ${r.status || ''}`
+    );
+    return {
+      ok: true,
+      mode: 'live',
+      output: `[admin@${node.name}] > /ping ${ip} count=5\n  SEQ HOST                                     SIZE TTL TIME       STATUS\n${lines.join('\n')}`
+    };
+  });
+}
+
+async function provisionClientOnNode(node, client, plan) {
+  if (IS_MOCK || !node) {
+    return { ok: true, mode: 'mock' };
+  }
+
+  return withRouter(node, async (conn) => {
+    if (client.service_type === 'PPPoE') {
+      const secrets = await conn.write('/ppp/secret/print', [`?name=${client.ppp_user}`]);
+      if (!secrets || secrets.length === 0) {
+        await conn.write('/ppp/secret/add', [
+          `=name=${client.ppp_user}`,
+          '=password=123456',
+          '=service=pppoe',
+          `=profile=${plan ? plan.profile : 'default'}`,
+          `=remote-address=${client.ip}`,
+          `=comment=${client.name} (${client.doc})`
+        ]);
+      }
+    } else if (client.service_type === 'IP Estática' && plan) {
+      const queues = await conn.write('/queue/simple/print', [`?name=${client.ppp_user}`]);
+      if (!queues || queues.length === 0) {
+        await conn.write('/queue/simple/add', [
+          `=name=${client.ppp_user}`,
+          `=target=${client.ip}/32`,
+          `=max-limit=${plan.up}M/${plan.down}M`,
+          `=comment=${client.name}`
+        ]);
+      }
+    }
+    return { ok: true, mode: 'live' };
+  });
+}
+
+module.exports = {
+  IS_MOCK,
+  generateWireGuardKeyPair,
+  testNodeConnection,
+  getNodeTelemetry,
+  setClientCutStatus,
+  pingClientFromNode,
+  provisionClientOnNode,
+  syncNodeAddressList
+};
+
+async function syncNodeAddressList(node, cutClients) {
+  if (IS_MOCK || !node) {
+    return { ok: true, mode: 'mock', synced: cutClients.length };
+  }
+  return withRouter(node, async (conn) => {
+    const existing = await conn.write('/ip/firewall/address-list/print', ['?list=morosos']);
+    const existingIps = new Set((existing || []).map(r => r.address));
+    const targetIps = new Set(cutClients.map(c => c.ip));
+    let added = 0;
+    let removed = 0;
+
+    for (const c of cutClients) {
+      if (!existingIps.has(c.ip)) {
+        await conn.write('/ip/firewall/address-list/add', [
+          '=list=morosos',
+          `=address=${c.ip}`,
+          `=comment=${c.name} - Sync NOC`
+        ]);
+        added++;
+      }
+    }
+
+    for (const row of (existing || [])) {
+      if (!targetIps.has(row.address)) {
+        await conn.write('/ip/firewall/address-list/remove', [`=.id=${row['.id']}`]);
+        removed++;
+      }
+    }
+
+    return { ok: true, mode: 'live', added, removed };
+  });
+}

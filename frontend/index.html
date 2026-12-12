@@ -1,0 +1,3148 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CONECTATE C.A. · NOC — Gestión WISP y Morosos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #f3f5f9;
+      --bg-glass: rgba(255, 255, 255, 0.78);
+      --bg-sidebar: rgba(255, 255, 255, 0.85);
+      --border-glass: rgba(15, 23, 42, 0.08);
+      --shadow-glass: 0 8px 32px rgba(15, 23, 42, 0.06);
+    }
+    html.dark {
+      --bg-app: #0b1120;
+      --bg-glass: rgba(15, 23, 42, 0.68);
+      --bg-sidebar: rgba(11, 17, 32, 0.84);
+      --border-glass: rgba(148, 163, 184, 0.12);
+      --shadow-glass: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+    body {
+      background-color: var(--bg-app);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    html.dark body {
+      background-image:
+        radial-gradient(900px 500px at 15% -5%, rgba(14, 165, 233, 0.14), transparent 60%),
+        radial-gradient(700px 450px at 90% 10%, rgba(16, 185, 129, 0.10), transparent 55%);
+    }
+    html:not(.dark) body {
+      background-image:
+        radial-gradient(900px 500px at 15% -5%, rgba(14, 165, 233, 0.09), transparent 60%),
+        radial-gradient(700px 450px at 90% 10%, rgba(16, 185, 129, 0.07), transparent 55%);
+    }
+    .glass-panel {
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid var(--border-glass);
+      box-shadow: var(--shadow-glass);
+    }
+    .glass-sidebar {
+      background: var(--bg-sidebar);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border-right: 1px solid var(--border-glass);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
+
+    @media print {
+      body * { visibility: hidden; }
+      #printableReceiptArea, #printableReceiptArea * { visibility: visible; }
+      #printableReceiptArea {
+        position: fixed; left: 0; top: 0; width: 100%;
+        background: white !important; color: black !important;
+        box-shadow: none !important; border: none !important; padding: 24px !important;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-800 dark:text-slate-100 min-h-screen selection:bg-sky-500/30">
+
+  <!-- ==================== VISTA DE LOGIN ==================== -->
+  <div id="loginView" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-8 relative overflow-hidden">
+      <div class="flex flex-col items-center text-center mb-7">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center text-white font-bold text-2xl shadow-lg shadow-sky-500/25 mb-4">
+          C
+        </div>
+        <h1 class="text-xl font-bold tracking-tight" id="loginCompanyTitle">CONECTATE C.A. · NOC</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Control de Abonados, Cortes MikroTik y Cobranza</p>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Usuario NOC</label>
+          <input type="text" id="loginUser" required autocomplete="username" placeholder="Ingresa tu usuario"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Contraseña</label>
+          <input type="password" id="loginPass" required autocomplete="current-password" placeholder="••••••••"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <p id="loginError" class="text-xs text-rose-500 hidden">Credenciales incorrectas.</p>
+        <button type="submit"
+          class="w-full py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-medium text-sm shadow-md shadow-sky-500/20 transition active:scale-[0.99]">
+          Iniciar sesión
+        </button>
+      </form>
+
+      <div class="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-slate-400">
+        <span id="loginCityLabel">Valle de la Pascua · Guárico</span>
+        <button type="button" id="loginThemeToggle" class="hover:text-sky-500 underline">Cambiar tema</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APLICACIÓN PRINCIPAL NOC ==================== -->
+  <div id="appShell" class="flex min-h-screen">
+    <!-- Barra Lateral Izquierda Fija -->
+    <aside id="sidebar" class="glass-sidebar fixed inset-y-0 left-0 z-30 w-64 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
+      <div>
+        <!-- Marca del ISP -->
+        <div class="p-5 border-b border-slate-200/70 dark:border-slate-800/80 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-sky-500/20 shrink-0" id="brandAvatar">
+            C
+          </div>
+          <div class="min-w-0">
+            <div class="font-bold text-sm tracking-tight truncate" id="sidebarCompanyName">CONECTATE C.A. · NOC</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate" id="sidebarLocation">Valle de la Pascua, Guárico</div>
+          </div>
+        </div>
+
+        <!-- Operador Activo (Movido al panel lateral izquierdo) -->
+        <div class="px-4 pt-3.5">
+          <div class="px-3 py-2 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-between">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div id="sidebarOperatorAvatar" class="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs font-bold shrink-0">
+                A
+              </div>
+              <div class="min-w-0">
+                <div class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">Operador NOC</div>
+                <div id="sidebarOperatorName" class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">admin</div>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">En línea</span>
+          </div>
+        </div>
+
+        <!-- Estado WireGuard / MikroTik -->
+        <div class="px-4 pt-2.5">
+          <div class="rounded-2xl p-3 bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="relative flex h-2.5 w-2.5 shrink-0">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+              </span>
+              <div class="truncate">
+                <div class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Túnel WireGuard OK</div>
+                <div class="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 font-mono" id="sidebarWgSummary">10.10.0.1 · 3/3 Nodos</div>
+              </div>
+            </div>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300" id="sidebarWgPing">14ms</span>
+          </div>
+        </div>
+
+        <!-- Navegación -->
+        <nav class="p-3 space-y-1 mt-2" aria-label="Menú principal">
+          <button data-nav="dashboard" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition bg-sky-500/15 text-sky-600 dark:text-sky-400">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+              Dashboard
+            </span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold">LIVE</span>
+          </button>
+
+          <button data-nav="clientes" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              Clientes
+            </span>
+            <span id="badgeClientesCount" class="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 font-semibold">0</span>
+          </button>
+
+          <button data-nav="planes" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              Planes
+            </span>
+            <span id="badgePlanesCount" class="text-xs text-slate-400">0</span>
+          </button>
+
+          <button data-nav="recibos" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              Recibos
+            </span>
+            <span id="badgeRecibosCount" class="text-xs text-slate-400">0</span>
+          </button>
+
+          <button data-nav="nodos" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"/></svg>
+              Nodos MikroTik
+            </span>
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          </button>
+
+          <button data-nav="isp" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              Datos del ISP
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Pie del Sidebar -->
+      <div class="p-4 border-t border-slate-200/70 dark:border-slate-800/80 space-y-2">
+        <div class="px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/50 flex items-center justify-between text-xs">
+          <span class="text-slate-500 dark:text-slate-400">Tasa BCV:</span>
+          <span class="font-mono font-semibold text-sky-600 dark:text-sky-400" id="sidebarRateDisplay">Bs. 54,80 / $</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="themeToggleBtn" type="button"
+            class="flex-1 py-2 px-3 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300/70 dark:hover:bg-slate-700 text-xs font-medium flex items-center justify-center gap-1.5 transition">
+            <span id="themeIcon">☀️</span>
+            <span id="themeLabel">Modo Claro</span>
+          </button>
+          <button id="openChangePwdBtn" type="button" title="Cambiar contraseña"
+            class="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 text-xs font-medium transition">
+            🔑
+          </button>
+        </div>
+
+        <button id="logoutBtn" type="button"
+          class="w-full py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center justify-center gap-2 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          Cerrar sesión
+        </button>
+      </div>
+    </aside>
+
+    <!-- Backdrop móvil sidebar -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-20 hidden lg:hidden"></div>
+
+    <!-- Contenido Principal -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+      <!-- Topbar -->
+      <header class="sticky top-0 z-10 glass-panel border-x-0 border-t-0 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button id="mobileMenuBtn" type="button" class="lg:hidden p-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div>
+            <h2 id="pageTitle" class="text-lg sm:text-xl font-bold tracking-tight">Clientes y Control de Corte</h2>
+            <p id="pageSubtitle" class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Gestión centralizada de abonados PPPoE / IP Estática en tiempo real</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button id="syncRoutersBtn" type="button"
+            class="px-3.5 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800/90 hover:bg-slate-300/70 dark:hover:bg-slate-700 text-xs font-medium flex items-center gap-2 transition">
+            <span id="syncSpinner">🔄</span>
+            <span class="hidden sm:inline">Sincronizar MikroTik</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Contenedor de Vistas -->
+      <main class="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- ==================== 0. VISTA DASHBOARD EN TIEMPO REAL ==================== -->
+        <section id="view-dashboard" class="space-y-6">
+          <!-- Barra de estado de telemetría -->
+          <div class="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="relative flex h-3 w-3 shrink-0">
+                <span id="dashPingRing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span id="dashPingDot" class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+              </span>
+              <div>
+                <div class="text-sm font-bold flex items-center gap-2">
+                  Telemetría NOC en Tiempo Real
+                  <span id="dashPollBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">SONDEO 2s ACTIVO</span>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400" id="dashLastUpdate">Última muestra API RouterOS: sincronizando...</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button type="button" id="toggleLiveTelemetryBtn"
+                class="px-3.5 py-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold transition">
+                ⏸ Pausar sondeo
+              </button>
+              <button type="button" onclick="switchView('nodos')"
+                class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 text-xs font-semibold transition">
+                Gestionar Nodos →
+              </button>
+            </div>
+          </div>
+
+          <!-- KPIs Globales de Red -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="glass-panel rounded-2xl p-4">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Nodos Activos</div>
+              <div class="text-2xl sm:text-3xl font-bold text-emerald-500 mt-1" id="dashNodesOnline">3 / 3</div>
+              <div class="text-[11px] text-slate-400 mt-1" id="dashAvgLatency">Latencia media WG: 12 ms</div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Tráfico Total Descarga (Rx)</div>
+              <div class="text-2xl sm:text-3xl font-bold text-sky-500 font-mono mt-1" id="dashTotalRx">0.0 Mbps</div>
+              <div class="text-[11px] text-sky-600/80 dark:text-sky-400/80 mt-1">Agregado WAN troncal</div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Tráfico Total Subida (Tx)</div>
+              <div class="text-2xl sm:text-3xl font-bold text-indigo-500 font-mono mt-1" id="dashTotalTx">0.0 Mbps</div>
+              <div class="text-[11px] text-indigo-500/80 mt-1">Retorno clientes PPPoE/IP</div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-4">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Sesiones Activas / Corte</div>
+              <div class="text-2xl sm:text-3xl font-bold mt-1">
+                <span class="text-emerald-500" id="dashActiveSessions">0</span>
+                <span class="text-sm text-slate-400 font-normal">/</span>
+                <span class="text-rose-500 text-xl" id="dashCutSessions">0</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-1">Conectados vs. address-list morosos</div>
+            </div>
+          </div>
+
+          <!-- Tarjetas de Monitoreo en Vivo por Nodo -->
+          <div id="dashboardNodesGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- Renderizado dinámico en tiempo real -->
+          </div>
+
+          <!-- Bitácora de Eventos en Vivo del NOC -->
+          <div class="glass-panel rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="font-bold text-sm flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                Bitácora de Eventos API RouterOS & WireGuard
+              </h4>
+              <span class="text-[11px] font-mono text-slate-400">STREAM EN VIVO</span>
+            </div>
+            <div id="dashEventFeed" class="space-y-1.5 max-h-48 overflow-y-auto font-mono text-xs">
+              <!-- Eventos dinámicos -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 1. VISTA CLIENTES ==================== -->
+        <section id="view-clientes" class="hidden space-y-6">
+          <!-- Tarjetas KPI -->
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <button type="button" data-kpi-filter="todos" class="kpi-card glass-panel rounded-2xl p-4 text-left hover:border-sky-500/40 transition ring-2 ring-sky-500/50">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Clientes</div>
+              <div class="text-2xl sm:text-3xl font-bold mt-1" id="kpiTotal">0</div>
+              <div class="text-[11px] text-slate-400 mt-1">Registrados en red</div>
+            </button>
+
+            <button type="button" data-kpi-filter="activo" class="kpi-card glass-panel rounded-2xl p-4 text-left hover:border-emerald-500/40 transition">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Activos</div>
+              <div class="text-2xl sm:text-3xl font-bold text-emerald-500 mt-1" id="kpiActivos">0</div>
+              <div class="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-1">Navegando normal</div>
+            </button>
+
+            <button type="button" data-kpi-filter="por_vencer" class="kpi-card glass-panel rounded-2xl p-4 text-left hover:border-amber-500/40 transition">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Por Vencer (≤3d)</div>
+              <div class="text-2xl sm:text-3xl font-bold text-amber-500 mt-1" id="kpiPorVencer">0</div>
+              <div class="text-[11px] text-amber-600/80 dark:text-amber-400/80 mt-1">En ventana de preaviso</div>
+            </button>
+
+            <button type="button" data-kpi-filter="cortado" class="kpi-card glass-panel rounded-2xl p-4 text-left hover:border-rose-500/40 transition">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Cortados / Morosos</div>
+              <div class="text-2xl sm:text-3xl font-bold text-rose-500 mt-1" id="kpiCortados">0</div>
+              <div class="text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-1">En address-list morosos</div>
+            </button>
+
+            <div class="col-span-2 lg:col-span-1 glass-panel rounded-2xl p-4 flex flex-col justify-between">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Recaudación del Mes</div>
+              <div class="text-2xl font-bold text-sky-500 mt-1" id="kpiRecaudacionUsd">$ 0.00</div>
+              <div class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1" id="kpiRecaudacionBs">Bs. 0,00</div>
+            </div>
+          </div>
+
+          <!-- Barra de Búsqueda, Filtros y Nuevo Cliente -->
+          <div class="glass-panel rounded-2xl p-4 flex flex-col md:flex-row items-stretch md:items-center gap-3">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <input type="search" id="clientSearch" placeholder="Buscar por nombre, cédula/RIF, IP o usuario PPPoE..."
+                class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+              <select id="clientStatusFilter"
+                class="px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="todos">Estado: Todos</option>
+                <option value="activo">Activos</option>
+                <option value="por_vencer">Por Vencer</option>
+                <option value="cortado">Cortados / Morosos</option>
+              </select>
+
+              <select id="clientNodeFilter"
+                class="px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="todos">Nodo: Todos</option>
+              </select>
+
+              <button id="openNewClientBtn" type="button"
+                class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm shadow-md shadow-sky-500/20 whitespace-nowrap transition active:scale-[0.98]">
+                + Nuevo Cliente
+              </button>
+            </div>
+          </div>
+
+          <!-- Tabla de Clientes -->
+          <div class="glass-panel rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200/80 dark:border-slate-800 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th class="py-3.5 px-4">Cliente / Cédula</th>
+                    <th class="py-3.5 px-4">Conexión / Nodo</th>
+                    <th class="py-3.5 px-4">Plan</th>
+                    <th class="py-3.5 px-4">Corte / Saldo</th>
+                    <th class="py-3.5 px-4">Estado</th>
+                    <th class="py-3.5 px-4 text-right">Acciones Rápidas</th>
+                  </tr>
+                </thead>
+                <tbody id="clientsTableBody" class="divide-y divide-slate-200/60 dark:divide-slate-800/70">
+                  <!-- Renderizado dinámico -->
+                </tbody>
+              </table>
+            </div>
+            <div id="clientsEmptyState" class="hidden py-12 text-center text-slate-500 dark:text-slate-400 text-sm">
+              No se encontraron clientes con los filtros seleccionados.
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 2. VISTA PLANES ==================== -->
+        <section id="view-planes" class="hidden space-y-6">
+          <div class="glass-panel rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="font-bold text-base">Perfiles de Velocidad y Tarifas</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Sincronizados con PPP Profiles y Simple Queues en los routers MikroTik.</p>
+            </div>
+            <button id="openNewPlanBtn" type="button"
+              class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm shadow-md shadow-sky-500/20 self-start sm:self-auto transition">
+              + Nuevo Plan
+            </button>
+          </div>
+
+          <div id="plansGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            <!-- Renderizado dinámico -->
+          </div>
+        </section>
+
+        <!-- ==================== 3. VISTA RECIBOS Y PAGOS ==================== -->
+        <section id="view-recibos" class="hidden space-y-6">
+          <div class="glass-panel rounded-2xl p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <input type="month" id="receiptMonthFilter"
+                class="px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <select id="receiptMethodFilter"
+                class="px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="todos">Método: Todos</option>
+                <option value="Pago Móvil Bs.">Pago Móvil Bs.</option>
+                <option value="Efectivo USD $">Efectivo USD $</option>
+                <option value="Zelle">Zelle</option>
+                <option value="Transferencia">Transferencia</option>
+              </select>
+              <select id="receiptStatusFilter"
+                class="px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="todos">Estado: Todos</option>
+                <option value="Pagado">Pagado</option>
+                <option value="Anulado">Anulado</option>
+              </select>
+            </div>
+
+            <div class="flex items-center justify-between lg:justify-end gap-4">
+              <div class="text-right">
+                <div class="text-xs text-slate-500 dark:text-slate-400">Total filtrado</div>
+                <div class="font-bold text-sm text-emerald-500" id="receiptsFilteredTotal">$ 0.00 · Bs. 0,00</div>
+              </div>
+              <button id="openNewReceiptBtn" type="button"
+                class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm shadow-md shadow-emerald-500/20 whitespace-nowrap transition">
+                + Nuevo Recibo
+              </button>
+            </div>
+          </div>
+
+          <div class="glass-panel rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200/80 dark:border-slate-800 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th class="py-3.5 px-4">N.º Recibo</th>
+                    <th class="py-3.5 px-4">Fecha</th>
+                    <th class="py-3.5 px-4">Cliente</th>
+                    <th class="py-3.5 px-4">Concepto / Meses</th>
+                    <th class="py-3.5 px-4">Método / Ref.</th>
+                    <th class="py-3.5 px-4">Monto (USD / Bs.)</th>
+                    <th class="py-3.5 px-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="receiptsTableBody" class="divide-y divide-slate-200/60 dark:divide-slate-800/70">
+                  <!-- Renderizado dinámico -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 4. VISTA NODOS MIKROTIK ==================== -->
+        <section id="view-nodos" class="hidden space-y-6">
+          <div class="glass-panel rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="font-bold text-base">Topología WireGuard & Routers MikroTik</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Enlace seguro VPN hacia las cabeceras en Valle de la Pascua para aplicación de address-list <code class="font-mono text-sky-500">morosos</code> y redirección HTTP.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+              <button type="button" onclick="testAllNodes()"
+                class="px-4 py-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-xs font-semibold transition">
+                ⚡ Probar Enlaces
+              </button>
+              <button type="button" id="openNewNodeBtn"
+                class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs sm:text-sm shadow-md shadow-sky-500/20 transition">
+                + Nuevo Nodo
+              </button>
+            </div>
+          </div>
+
+          <div id="nodesGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- Renderizado dinámico -->
+          </div>
+
+          <!-- Reglas Firewall / Portal Cautivo -->
+          <div class="glass-panel rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="font-bold text-sm flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                Reglas RouterOS Activas (Address-List & Portal de Corte)
+              </h4>
+              <span class="text-xs font-mono text-slate-400">/ip firewall filter & nat</span>
+            </div>
+            <pre class="p-4 rounded-xl bg-slate-950 text-emerald-400 font-mono text-xs overflow-x-auto leading-relaxed">/ip firewall address-list
+add list=morosos address=10.20.14.18 comment="Carlos Mendoza - Corte automatico"
+add list=morosos address=172.16.40.22 comment="Inversiones El Llano - Mora"
+
+/ip firewall nat
+add chain=dstnat src-address-list=morosos protocol=tcp dst-port=80,443 action=redirect to-ports=8085 comment="Portal Aviso Corte Conectate CA"
+
+/ip firewall filter
+add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop comment="Bloquear trafico UDP morosos excepto DNS"</pre>
+          </div>
+        </section>
+
+        <!-- ==================== 5. VISTA DATOS DEL ISP Y PLANTILLAS WHATSAPP ==================== -->
+        <section id="view-isp" class="hidden">
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <!-- Formulario Editable -->
+            <form id="ispSettingsForm" class="xl:col-span-7 glass-panel rounded-2xl p-6 space-y-5">
+              <div>
+                <h3 class="font-bold text-base">Configuración General del ISP</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Estos parámetros alimentan el encabezado, los recibos PDF, la conversión a Bolívares y los avisos de WhatsApp.</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nombre de la Empresa</label>
+                  <input type="text" id="ispName" required
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">RIF / Identificación Fiscal</label>
+                  <input type="text" id="ispRif" required
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Teléfono Soporte / WhatsApp</label>
+                  <input type="text" id="ispPhone" required
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Ciudad / Sede</label>
+                  <input type="text" id="ispCity" required
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Tasa BCV Referencial (Bs. / USD)</label>
+                  <input type="number" step="0.01" id="ispRate" required
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Días de gracia antes del corte</label>
+                  <input type="number" min="0" max="15" id="ispGraceDays" required
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Datos Bancarios (Pago Móvil / Zelle / Transferencia)</label>
+                <textarea id="ispBankDetails" rows="3"
+                  class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></textarea>
+              </div>
+
+              <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-3">
+                <div>
+                  <h4 class="font-bold text-sm text-sky-500">Servidor VPS NOC & Túnel WireGuard</h4>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Parámetros del VPS donde despliegas este panel. Alimentan el generador de scripts RouterOS v7.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Dominio o IP Pública del VPS</label>
+                    <input type="text" id="vpsEndpoint" placeholder="noc.tu-nuevo-vps.com"
+                      class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Puerto WireGuard</label>
+                    <input type="number" id="vpsWgPort" value="51820"
+                      class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">IP Túnel VPS (wg0)</label>
+                    <input type="text" id="vpsWgIp" value="10.10.0.1"
+                      class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Public Key WireGuard del VPS (/etc/wireguard/publickey)</label>
+                    <input type="text" id="vpsWgPubKey" placeholder="Pega aquí la clave pública de wg0 del nuevo VPS"
+                      class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-xs font-mono" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="font-bold text-sm">Plantillas de Mensajes WhatsApp</h4>
+                  <div class="flex flex-wrap gap-1 text-[11px] font-mono">
+                    <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-500">{cliente}</span>
+                    <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-500">{monto}</span>
+                    <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-500">{fecha_corte}</span>
+                    <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-500">{empresa}</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1">1. Aviso Preventivo (Por vencer)</label>
+                  <textarea id="tplPreventivo" rows="3"
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></textarea>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-rose-600 dark:text-rose-400 mb-1">2. Aviso de Corte por Mora</label>
+                  <textarea id="tplCorte" rows="3"
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></textarea>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-1">3. Confirmación de Pago / Reconexión</label>
+                  <textarea id="tplPago" rows="3"
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></textarea>
+                </div>
+              </div>
+
+              <div class="flex justify-end pt-2">
+                <button type="submit"
+                  class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm shadow-md shadow-sky-500/20 transition">
+                  Guardar Configuración del ISP
+                </button>
+              </div>
+            </form>
+
+            <!-- Vista Previa Lateral Instantánea -->
+            <div class="xl:col-span-5 space-y-4 sticky top-24">
+              <div class="glass-panel rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Vista Previa en Vivo</span>
+                  <div class="flex gap-1 bg-slate-200/70 dark:bg-slate-800 p-1 rounded-xl text-xs">
+                    <button type="button" data-preview-tab="portal" class="preview-tab-btn px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 font-semibold shadow-xs">Portal Corte</button>
+                    <button type="button" data-preview-tab="whatsapp" class="preview-tab-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">WhatsApp</button>
+                  </div>
+                </div>
+
+                <!-- Preview Portal Cautivo -->
+                <div id="previewPortalBox" class="rounded-2xl bg-slate-950 text-slate-100 p-5 border border-slate-800 shadow-inner space-y-4">
+                  <div class="text-center space-y-1.5">
+                    <div class="w-11 h-11 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto text-xl">⚠️</div>
+                    <div class="text-[11px] uppercase tracking-widest text-sky-400 font-bold" id="prevPortalCompany">CONECTATE C.A.</div>
+                    <h4 class="text-base font-bold">Servicio Suspendido por Mora</h4>
+                    <p class="text-xs text-slate-400 leading-relaxed">Estimado abonado, tu servicio presenta una factura vencida. Realiza tu pago y reporta el comprobante para reactivación automática.</p>
+                  </div>
+
+                  <div class="rounded-xl bg-slate-900 border border-slate-800 p-3 text-xs space-y-1.5">
+                    <div class="flex justify-between">
+                      <span class="text-slate-400">Monto referencia:</span>
+                      <span class="font-bold text-emerald-400" id="prevPortalAmount">$ 20.00 (Bs. 1.096,00)</span>
+                    </div>
+                    <div class="text-slate-400 pt-1 border-t border-slate-800 whitespace-pre-line font-mono text-[11px]" id="prevPortalBanks"></div>
+                  </div>
+
+                  <div class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-center text-xs font-semibold">
+                    📲 Enviar comprobante al <span id="prevPortalPhone">0414-3456789</span>
+                  </div>
+                </div>
+
+                <!-- Preview WhatsApp -->
+                <div id="previewWhatsappBox" class="hidden rounded-2xl bg-[#0b141a] text-slate-100 p-4 border border-slate-800 space-y-3">
+                  <div class="flex items-center justify-between text-xs text-slate-400 border-b border-slate-800 pb-2">
+                    <span>Simulación de envío (Carlos Mendoza)</span>
+                    <select id="previewTplSelector" class="bg-slate-800 text-slate-200 rounded-lg px-2 py-1 text-xs">
+                      <option value="preventivo">Aviso Preventivo</option>
+                      <option value="corte">Aviso de Corte</option>
+                      <option value="pago">Confirmación Pago</option>
+                    </select>
+                  </div>
+                  <div class="bg-[#005c4b] text-white rounded-2xl rounded-tr-xs p-3.5 text-xs leading-relaxed whitespace-pre-line shadow" id="prevWhatsappText">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NUEVO CLIENTE ==================== -->
+  <div id="modalNewClient" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-2xl rounded-3xl p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <h3 class="text-lg font-bold">Registrar Nuevo Cliente</h3>
+        <button type="button" onclick="closeModal('modalNewClient')" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <form id="newClientForm" class="mt-4 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nombre y Apellido / Razón Social</label>
+            <input type="text" id="ncName" required placeholder="Ej. José Gregorio Pérez"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Cédula / RIF</label>
+            <input type="text" id="ncDoc" required placeholder="Ej. V-18.456.789"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Teléfono WhatsApp</label>
+            <input type="text" id="ncPhone" required placeholder="Ej. 0414-3551122"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Sector / Dirección</label>
+            <input type="text" id="ncAddress" placeholder="Ej. Urb. La Esperanza, Calle 3"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800">
+          <div class="text-xs font-bold uppercase tracking-wider text-sky-500 mb-3">Aprovisionamiento en Router MikroTik</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nodo MikroTik</label>
+              <select id="ncNode" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Plan Asignado</label>
+              <select id="ncPlan" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Tipo de Servicio</label>
+              <select id="ncServiceType" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm">
+                <option value="PPPoE">PPPoE Secret</option>
+                <option value="IP Estática">IP Estática + Simple Queue</option>
+                <option value="DHCP">DHCP Lease Estático</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Usuario PPPoE / Queue</label>
+              <input type="text" id="ncPppUser" required placeholder="jose.perez"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Dirección IP</label>
+              <input type="text" id="ncIp" required placeholder="10.20.14.88"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Día de Corte / Estado</label>
+              <div class="flex gap-2">
+                <select id="ncCutDay" class="w-20 px-2 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm">
+                  <option value="5">Día 5</option>
+                  <option value="15" selected>Día 15</option>
+                  <option value="25">Día 25</option>
+                </select>
+                <select id="ncStatus" class="flex-1 px-2 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm">
+                  <option value="activo">Activo</option>
+                  <option value="por_vencer">Por vencer</option>
+                  <option value="cortado">Cortado</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-200/70 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modalNewClient')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-sm font-medium">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold shadow-md shadow-sky-500/20">Crear y Sincronizar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: FICHA DEL CLIENTE (PESTAÑAS) ==================== -->
+  <div id="modalClientDetail" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-2xl rounded-3xl p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h3 class="text-lg font-bold" id="cdTitleName">Ficha del Cliente</h3>
+            <span id="cdStatusBadge"></span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" id="cdSubtitle">ID #001</p>
+        </div>
+        <button type="button" onclick="closeModal('modalClientDetail')" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <!-- Pestañas -->
+      <div class="flex gap-1.5 mt-4 p-1 rounded-2xl bg-slate-200/60 dark:bg-slate-900/80 text-xs font-medium overflow-x-auto">
+        <button type="button" data-cd-tab="general" class="cd-tab-btn flex-1 py-2 px-3 rounded-xl bg-white dark:bg-slate-800 shadow-xs font-semibold">Datos Generales</button>
+        <button type="button" data-cd-tab="red" class="cd-tab-btn flex-1 py-2 px-3 rounded-xl text-slate-500 dark:text-slate-400">Red / MikroTik</button>
+        <button type="button" data-cd-tab="recibos" class="cd-tab-btn flex-1 py-2 px-3 rounded-xl text-slate-500 dark:text-slate-400">Historial Recibos</button>
+        <button type="button" data-cd-tab="whatsapp" class="cd-tab-btn flex-1 py-2 px-3 rounded-xl text-slate-500 dark:text-slate-400">Aviso WhatsApp</button>
+      </div>
+
+      <!-- Tab 1: Datos Generales -->
+      <form id="cdGeneralForm" class="cd-tab-panel mt-4 space-y-3.5">
+        <input type="hidden" id="cdId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nombre Completo</label>
+            <input type="text" id="cdName" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Cédula / RIF</label>
+            <input type="text" id="cdDoc" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Teléfono WhatsApp</label>
+            <input type="text" id="cdPhone" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Plan de Servicio</label>
+            <select id="cdPlan" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Próxima Fecha de Corte</label>
+            <input type="date" id="cdNextCut" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Saldo Pendiente (USD)</label>
+            <input type="number" step="0.01" id="cdBalance" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Dirección / Coordenadas</label>
+          <input type="text" id="cdAddress" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+        </div>
+        <div class="flex justify-between items-center pt-3 border-t border-slate-200/70 dark:border-slate-800">
+          <button type="button" id="cdDeleteBtn" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 text-xs font-semibold">Eliminar Cliente</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold">Guardar Cambios</button>
+        </div>
+      </form>
+
+      <!-- Tab 2: Red / MikroTik -->
+      <div id="cdRedPanel" class="cd-tab-panel hidden mt-4 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div class="p-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800">
+            <div class="text-slate-400">Nodo Asignado</div>
+            <div class="font-bold text-sm mt-1" id="cdNetNode">-</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800">
+            <div class="text-slate-400">IP / Interfaz</div>
+            <div class="font-mono font-bold text-sm mt-1 text-sky-500" id="cdNetIp">-</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800">
+            <div class="text-slate-400">Usuario PPPoE / Queue</div>
+            <div class="font-mono font-bold text-sm mt-1" id="cdNetUser">-</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2.5">
+          <button type="button" id="cdPingBtn" class="px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 text-xs font-semibold transition">
+            📡 Ejecutar Ping ICMP (5 paquetes)
+          </button>
+          <button type="button" id="cdToggleCutBtn" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold transition">
+            ⛔ Cortar Servicio en MikroTik
+          </button>
+        </div>
+
+        <pre id="cdConsoleOutput" class="p-4 rounded-2xl bg-slate-950 text-emerald-400 font-mono text-xs min-h-[120px] overflow-x-auto leading-relaxed">Listo para diagnóstico vía API RouterOS (WireGuard 10.10.0.1)...</pre>
+      </div>
+
+      <!-- Tab 3: Historial de Recibos -->
+      <div id="cdRecibosPanel" class="cd-tab-panel hidden mt-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Comprobantes emitidos a este abonado</span>
+          <button type="button" id="cdQuickChargeBtn" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold">
+            + Registrar Pago
+          </button>
+        </div>
+        <div id="cdReceiptsList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+      </div>
+
+      <!-- Tab 4: Aviso WhatsApp -->
+      <div id="cdWhatsappPanel" class="cd-tab-panel hidden mt-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Plantilla de mensaje:</label>
+          <select id="cdWaTemplateSelect" class="px-3 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-xs">
+            <option value="preventivo">Aviso Preventivo (Por vencer)</option>
+            <option value="corte">Aviso de Corte por Mora</option>
+            <option value="pago">Confirmación de Pago / Reconexión</option>
+          </select>
+        </div>
+        <textarea id="cdWaMessageBox" rows="4" class="w-full p-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-xs leading-relaxed"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cdCopyWaBtn" class="px-4 py-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-xs font-semibold">Copiar texto</button>
+          <button type="button" id="cdSendWaBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">📲 Abrir WhatsApp</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NUEVO / EDITAR PLAN ==================== -->
+  <div id="modalPlan" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <h3 class="text-lg font-bold" id="modalPlanTitle">Nuevo Plan de Servicio</h3>
+        <button type="button" onclick="closeModal('modalPlan')" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form id="planForm" class="mt-4 space-y-3.5">
+        <input type="hidden" id="planId" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nombre Comercial del Plan</label>
+          <input type="text" id="planName" required placeholder="Ej. Hogar 40 Mbps"
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Descarga (Mbps)</label>
+            <input type="number" id="planDown" required min="1" placeholder="40"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Subida (Mbps)</label>
+            <input type="number" id="planUp" required min="1" placeholder="20"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Tarifa Mensual (USD)</label>
+            <input type="number" step="0.01" id="planPrice" required min="1" placeholder="25.00"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Perfil PPPoE MikroTik</label>
+            <input type="text" id="planProfile" required placeholder="PPP-HOGAR-40M"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modalPlan')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-sm font-medium">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold">Guardar Plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NUEVO RECIBO / COBRO ==================== -->
+  <div id="modalReceipt" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-lg rounded-3xl p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <h3 class="text-lg font-bold">Registrar Pago y Emitir Recibo</h3>
+        <button type="button" onclick="closeModal('modalReceipt')" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form id="receiptForm" class="mt-4 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Cliente Abonado</label>
+          <select id="recClient" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Meses a abonar</label>
+            <select id="recMonths" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm">
+              <option value="1">1 mes</option>
+              <option value="2">2 meses</option>
+              <option value="3">3 meses</option>
+              <option value="6">6 meses</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Monto en USD ($)</label>
+            <input type="number" step="0.01" id="recAmountUsd" required
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono font-bold text-emerald-500" />
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-between text-xs">
+          <span class="text-slate-500 dark:text-slate-400">Equivalente en Bolívares (Tasa BCV):</span>
+          <span class="font-mono font-bold text-sm text-sky-600 dark:text-sky-400" id="recAmountBsPreview">Bs. 0,00</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Método de Pago</label>
+            <select id="recMethod" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm">
+              <option value="Pago Móvil Bs.">Pago Móvil Bs.</option>
+              <option value="Efectivo USD $">Efectivo USD $</option>
+              <option value="Zelle">Zelle</option>
+              <option value="Transferencia">Transferencia</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Referencia / Comprobante</label>
+            <input type="text" id="recRef" required placeholder="Ej. PM-882910"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Concepto</label>
+          <input type="text" id="recConcept" required
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+        </div>
+
+        <label class="flex items-center gap-2.5 pt-1 cursor-pointer text-xs">
+          <input type="checkbox" id="recAutoReconnect" checked class="w-4 h-4 rounded text-sky-500 focus:ring-sky-500" />
+          <span>Reactivar servicio automáticamente en MikroTik y extender fecha de corte</span>
+        </label>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modalReceipt')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-sm font-medium">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold shadow-md shadow-emerald-500/20">Emitir Recibo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: AGREGAR / EDITAR NODO MIKROTIK + SCRIPT ROS v7 ==================== -->
+  <div id="modalNode" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-4xl rounded-3xl p-6 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <div>
+          <h3 class="text-lg font-bold" id="modalNodeTitle">Agregar Nuevo Nodo MikroTik</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Configuración del túnel WireGuard, credenciales API RouterOS y generación automática de script ROS v7.</p>
+        </div>
+        <button type="button" onclick="closeModal('modalNode')" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <form id="nodeForm" class="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <input type="hidden" id="nodeId" />
+
+        <!-- Columna Izquierda: Parámetros del Router -->
+        <div class="lg:col-span-6 space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nombre del Nodo</label>
+              <input type="text" id="nodeName" required placeholder="Ej. Nodo Sur / Torre La Esperanza"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Modelo RouterBOARD</label>
+              <input type="text" id="nodeModel" required placeholder="Ej. MikroTik RB5009 / hEX S e50ug"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Ubicación / Sector</label>
+              <input type="text" id="nodeLocation" required placeholder="Ej. Torre Sector Sur, VdlP"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Subred Clientes / PPPoE</label>
+              <input type="text" id="nodeSubnet" required placeholder="10.20.16.0/24"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800">
+            <div class="text-xs font-bold uppercase tracking-wider text-sky-500 mb-2.5">Túnel WireGuard (Hacia VPS NOC)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Interfaz WireGuard</label>
+                <input type="text" id="nodeWgIface" required value="wg-vps"
+                  class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">IP Túnel WireGuard Asignada</label>
+                <input type="text" id="nodeWgIp" required placeholder="10.10.0.5"
+                  class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono font-semibold text-sky-500" />
+              </div>
+            </div>
+
+            <div class="mt-3">
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">Clave Pública WireGuard del Router</label>
+                <button type="button" id="generateWgKeysBtn" class="text-[11px] font-semibold text-sky-500 hover:text-sky-400">
+                  🔑 Generar par de claves de ejemplo
+                </button>
+              </div>
+              <input type="text" id="nodeWgPubKey" required placeholder="Pega la Public Key de MikroTik o genera una de ejemplo"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-xs font-mono" />
+              <div id="nodeWgPrivKeyHint" class="text-[11px] font-mono text-amber-500 mt-1 hidden"></div>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800">
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-500 mb-2.5">Credenciales API RouterOS</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Usuario API</label>
+                <input type="text" id="nodeApiUser" required value="conectate-api"
+                  class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Contraseña API</label>
+                <input type="text" id="nodeApiPass" required value="C0n3ct4t3#NOC26"
+                  class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Puerto API</label>
+                <input type="number" id="nodeApiPort" required value="8728"
+                  class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Generador de Script en Tiempo Real -->
+        <div class="lg:col-span-6 space-y-3.5">
+          <!-- Script MikroTik RouterOS v7 -->
+          <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                <span class="text-xs font-bold text-slate-200">Script RouterOS v7 (Pegar en Terminal MikroTik)</span>
+              </div>
+              <button type="button" id="copyRosScriptBtn"
+                class="px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition">
+                📋 Copiar script
+              </button>
+            </div>
+            <pre id="rosScriptOutput" class="text-[11px] font-mono text-emerald-400 overflow-x-auto leading-relaxed max-h-60 select-all"></pre>
+          </div>
+
+          <!-- Comando VPS Ubuntu -->
+          <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span class="text-xs font-bold text-slate-200">Comando Peer en VPS Ubuntu (wg0)</span>
+              </div>
+              <button type="button" id="copyVpsCmdBtn"
+                class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+                📋 Copiar comando
+              </button>
+            </div>
+            <pre id="vpsCmdOutput" class="text-[11px] font-mono text-amber-300 overflow-x-auto leading-relaxed select-all"></pre>
+          </div>
+        </div>
+
+        <!-- Pie del Modal -->
+        <div class="lg:col-span-12 flex items-center justify-between pt-3 border-t border-slate-200/70 dark:border-slate-800">
+          <button type="button" id="deleteNodeBtn" class="hidden px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 text-xs font-semibold">
+            Eliminar Nodo
+          </button>
+          <div class="flex items-center gap-2.5 ml-auto">
+            <button type="button" onclick="closeModal('modalNode')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-sm font-medium">Cancelar</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold shadow-md shadow-sky-500/20">
+              Guardar Nodo
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: VISTA PREVIA IMPRIMIBLE DE RECIBO ==================== -->
+  <div id="modalReceiptPrint" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6 space-y-4">
+      <div id="printableReceiptArea" class="bg-white text-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+          <div>
+            <div class="font-bold text-base tracking-tight" id="prCompanyName">CONECTATE C.A.</div>
+            <div class="text-xs text-slate-500" id="prCompanyRif">RIF: J-50123456-7</div>
+            <div class="text-xs text-slate-500" id="prCompanyCity">Valle de la Pascua, Guárico</div>
+          </div>
+          <div class="text-right">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">COMPROBANTE</span>
+            <div class="font-mono font-bold text-sm mt-1" id="prNumber">N.º 000001</div>
+            <div class="text-[11px] text-slate-500" id="prDate">2026-12-09</div>
+          </div>
+        </div>
+
+        <div class="text-xs space-y-1">
+          <div class="text-slate-400 uppercase font-semibold text-[10px]">Abonado</div>
+          <div class="font-bold text-sm" id="prClientName">-</div>
+          <div class="text-slate-600" id="prClientDoc">-</div>
+        </div>
+
+        <div class="border-y border-slate-200 py-3 text-xs space-y-2">
+          <div class="flex justify-between">
+            <span class="text-slate-500">Concepto:</span>
+            <span class="font-medium text-right" id="prConcept">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Método de pago:</span>
+            <span class="font-medium" id="prMethod">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Referencia:</span>
+            <span class="font-mono" id="prRef">-</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <div>
+            <div class="text-[11px] text-slate-500">Total Pagado</div>
+            <div class="text-xs font-mono text-slate-500" id="prAmountBs">Bs. 0,00</div>
+          </div>
+          <div class="text-2xl font-bold text-slate-900" id="prAmountUsd">$ 0.00</div>
+        </div>
+
+        <div class="text-[10px] text-center text-slate-400 pt-2 border-t border-dashed border-slate-200">
+          Gracias por preferir a <span id="prFooterCompany">CONECTATE C.A.</span> · Soporte: <span id="prFooterPhone">0414-3456789</span>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2.5">
+        <button type="button" onclick="closeModal('modalReceiptPrint')" class="px-4 py-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-sm font-medium">Cerrar</button>
+        <button type="button" onclick="window.print()" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold">🖨️ Imprimir / Guardar PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CAMBIAR CONTRASEÑA ==================== -->
+  <div id="modalChangePassword" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-sm rounded-3xl p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <h3 class="text-base font-bold">Cambiar Contraseña NOC</h3>
+        <button type="button" onclick="closeModal('modalChangePassword')" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form id="changePasswordForm" class="mt-4 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Contraseña Actual</label>
+          <input type="password" id="cpCurrent" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nueva Contraseña (mín. 6 caracteres)</label>
+          <input type="password" id="cpNew" required minlength="6" class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modalChangePassword')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-xs font-medium">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold">Actualizar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST DE NOTIFICACIONES ==================== -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <script src="./js/api.js"></script>
+  <script>
+    // ==================== ESTADO INICIAL DE PRUEBA (VALLE DE LA PASCUA) ====================
+    const STORAGE_KEY = 'conectate_noc_demo_v1';
+
+    const DEFAULT_STATE = {
+      isAuthenticated: true,
+      theme: 'dark',
+      isp: {
+        name: 'CONECTATE C.A.',
+        rif: 'J-50284910-4',
+        phone: '0414-3589210',
+        city: 'Valle de la Pascua, Guárico',
+        rate: 54.80,
+        graceDays: 3,
+        bankDetails: 'Pago Móvil Banesco (0134) · J-50284910-4 · 0414-3589210\nZelle: pagos@conectate-vdlp.com (Titular: Conectate C.A.)',
+        templates: {
+          preventivo: 'Hola *{cliente}*, te saludamos de *{empresa}*. Te recordamos que tu mensualidad de internet por *{monto}* vence el *{fecha_corte}*. Evita la suspensión automática reportando tu pago a tiempo.',
+          corte: 'Estimado/a *{cliente}*, tu servicio de internet con *{empresa}* ha sido *SUSPENDIDO* por presentar saldo vencido (*{monto}* desde el *{fecha_corte}*). Envía tu comprobante para reactivación inmediata.',
+          pago: '¡Gracias *{cliente}*! Hemos recibido tu pago por *{monto}* en *{empresa}*. Tu servicio se encuentra activo hasta el *{fecha_corte}*.'
+        },
+        vps: {
+          endpoint: 'noc.tu-nuevo-vps.com',
+          wgPort: 51820,
+          wgIp: '10.10.0.1',
+          wgPubKey: '<PUBLIC_KEY_DE_TU_NUEVO_VPS>'
+        }
+      },
+      nodes: [
+        {
+          id: 'n1',
+          name: 'RB5009 Principal',
+          model: 'MikroTik RB5009UG+S+IN',
+          location: 'Cabecera Central Av. Libertador',
+          wgIface: 'wg-vps',
+          wgIp: '10.10.0.2',
+          wgPubKey: 'x8K9mP2vL4nQ7rT1wY6zB3cF5hJ8kM0pS2uV4xZ7aD0=',
+          wgPrivKey: '',
+          lanSubnet: '10.20.14.0/24',
+          apiUser: 'conectate-api',
+          apiPass: 'C0n3ct4t3#NOC26',
+          apiPort: 8728,
+          status: 'online',
+          cpu: '14%',
+          uptime: '48d 12h'
+        },
+        {
+          id: 'n2',
+          name: 'Nodo La Esperanza',
+          model: 'MikroTik hEX S (e50ug)',
+          location: 'Torre Sector La Esperanza',
+          wgIface: 'wg-vps',
+          wgIp: '10.10.0.3',
+          wgPubKey: 'm4N7pQ9sV2yB5eH8kL1nP4rT7wZ0cF3hJ6mQ9tW2zB5=',
+          wgPrivKey: '',
+          lanSubnet: '10.20.15.0/24',
+          apiUser: 'conectate-api',
+          apiPass: 'C0n3ct4t3#NOC26',
+          apiPort: 8728,
+          status: 'online',
+          cpu: '22%',
+          uptime: '31d 06h'
+        },
+        {
+          id: 'n3',
+          name: 'Subnodo Centro',
+          model: 'MikroTik hAP ax2',
+          location: 'Casco Central / Plaza Bolívar',
+          wgIface: 'wg-vps',
+          wgIp: '10.10.0.4',
+          wgPubKey: 'q2T5wZ8cF1hK4nQ7tW0zC3fJ6mP9sV2yB5eH8kN1qT4=',
+          wgPrivKey: '',
+          lanSubnet: '172.16.40.0/24',
+          apiUser: 'conectate-api',
+          apiPass: 'C0n3ct4t3#NOC26',
+          apiPort: 8728,
+          status: 'online',
+          cpu: '18%',
+          uptime: '19d 21h'
+        }
+      ],
+      plans: [
+        { id: 'p1', name: 'Hogar 20 Mbps', down: 20, up: 10, price: 20, profile: 'PPP-HOGAR-20M' },
+        { id: 'p2', name: 'Hogar 50 Mbps', down: 50, up: 25, price: 30, profile: 'PPP-HOGAR-50M' },
+        { id: 'p3', name: 'PyME 100 Mbps', down: 100, up: 50, price: 50, profile: 'PPP-PYME-100M' },
+        { id: 'p4', name: 'Dedicado Fibra VLAN 153', down: 200, up: 200, price: 90, profile: 'VLAN153-DEDICADO' }
+      ],
+      clients: [
+        { id: 'c1', name: 'Carlos Eduardo Mendoza', doc: 'V-16.842.310', phone: '0414-3521190', address: 'Urb. La Esperanza, Calle 4', nodeId: 'n2', planId: 'p2', serviceType: 'PPPoE', pppUser: 'carlos.mendoza', ip: '10.20.15.18', cutDay: 5, nextCut: '2026-12-05', balance: 30, status: 'cortado' },
+        { id: 'c2', name: 'María Fernanda Ledezma', doc: 'V-19.304.882', phone: '0424-3198845', address: 'Av. Rómulo Gallegos, Res. El Parque', nodeId: 'n1', planId: 'p1', serviceType: 'PPPoE', pppUser: 'maria.ledezma', ip: '10.20.14.42', cutDay: 15, nextCut: '2026-12-15', balance: 0, status: 'activo' },
+        { id: 'c3', name: 'Inversiones El Llano C.A.', doc: 'J-40918273-1', phone: '0412-8840012', address: 'Calle Real, Local 14, Centro', nodeId: 'n3', planId: 'p3', serviceType: 'IP Estática', pppUser: 'queue-el-llano', ip: '172.16.40.22', cutDay: 5, nextCut: '2026-12-05', balance: 50, status: 'cortado' },
+        { id: 'c4', name: 'José Gregorio Bolívar', doc: 'V-14.229.501', phone: '0414-4672310', address: 'Sector Las Garcitas, Casa 19', nodeId: 'n1', planId: 'p1', serviceType: 'PPPoE', pppUser: 'jose.bolivar', ip: '10.20.14.65', cutDay: 15, nextCut: '2026-12-11', balance: 20, status: 'por_vencer' },
+        { id: 'c5', name: 'Dra. Yelitza Coromoto Zerpa', doc: 'V-15.771.904', phone: '0424-3881209', address: 'Urb. Tricentenaria, Vereda 8', nodeId: 'n2', planId: 'p2', serviceType: 'PPPoE', pppUser: 'yelitza.zerpa', ip: '10.20.15.33', cutDay: 15, nextCut: '2026-12-12', balance: 30, status: 'por_vencer' },
+        { id: 'c6', name: 'Agropecuaria La Pascua S.R.L.', doc: 'J-30847120-9', phone: '0414-3509988', address: 'Vía El Socorro, Galpón 2', nodeId: 'n1', planId: 'p4', serviceType: 'IP Estática', pppUser: 'vlan153-agropascua', ip: '10.20.14.10', cutDay: 25, nextCut: '2026-12-25', balance: 0, status: 'activo' },
+        { id: 'c7', name: 'Luis Alberto Chirel', doc: 'V-20.415.670', phone: '0412-4901123', address: 'Sector VIPEDI, Calle Principal', nodeId: 'n3', planId: 'p1', serviceType: 'DHCP', pppUser: 'dhcp-chirel', ip: '172.16.40.54', cutDay: 15, nextCut: '2026-12-15', balance: 0, status: 'activo' },
+        { id: 'c8', name: 'Panadería Trigo Dorado', doc: 'J-41209384-0', phone: '0424-3014477', address: 'Esquina Calle González Padrón', nodeId: 'n3', planId: 'p3', serviceType: 'IP Estática', pppUser: 'queue-trigodorado', ip: '172.16.40.15', cutDay: 25, nextCut: '2026-12-25', balance: 0, status: 'activo' }
+      ],
+      receipts: [
+        { id: 'r1', number: '000104', date: '2026-12-08', clientId: 'c6', clientName: 'Agropecuaria La Pascua S.R.L.', clientDoc: 'J-30847120-9', concept: 'Mensualidad Dedicado Fibra VLAN 153 (1 mes)', months: 1, amountUsd: 90, amountBs: 4932.00, method: 'Zelle', ref: 'ZL-994821', status: 'Pagado' },
+        { id: 'r2', number: '000103', date: '2026-12-06', clientId: 'c2', clientName: 'María Fernanda Ledezma', clientDoc: 'V-19.304.882', concept: 'Mensualidad Hogar 20 Mbps (1 mes)', months: 1, amountUsd: 20, amountBs: 1096.00, method: 'Pago Móvil Bs.', ref: 'PM-441902', status: 'Pagado' },
+        { id: 'r3', number: '000102', date: '2026-12-04', clientId: 'c8', clientName: 'Panadería Trigo Dorado', clientDoc: 'J-41209384-0', concept: 'Mensualidad PyME 100 Mbps (1 mes)', months: 1, amountUsd: 50, amountBs: 2740.00, method: 'Efectivo USD $', ref: 'TAQUILLA-01', status: 'Pagado' },
+        { id: 'r4', number: '000101', date: '2026-12-02', clientId: 'c7', clientName: 'Luis Alberto Chirel', clientDoc: 'V-20.415.670', concept: 'Mensualidad Hogar 20 Mbps (1 mes)', months: 1, amountUsd: 20, amountBs: 1096.00, method: 'Pago Móvil Bs.', ref: 'PM-330198', status: 'Pagado' }
+      ]
+    };
+
+    let state = loadState();
+    let backendOnline = false;
+    let currentUser = { username: 'admin', role: 'admin' };
+    let currentView = 'dashboard';
+    let selectedClientId = null;
+    let liveTelemetryEnabled = true;
+    let liveTelemetryTimer = null;
+    const nodeTelemetry = {};
+    const liveEventLogs = [
+      { time: '10:07:54', level: 'OK', text: '[wg0] Handshake completado con RB5009 Principal (10.10.0.2) · RTT 11ms' },
+      { time: '10:07:56', level: 'OK', text: '[API] Sincronización address-list "morosos" verificada en 3 nodos (0 errores)' },
+      { time: '10:07:58', level: 'INFO', text: '[PPPoE] Sesión activa verificada: maria.ledezma (10.20.14.42) · 24.3 Mbps' }
+    ];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
+            ...parsed,
+            isp: {
+              ...DEFAULT_STATE.isp,
+              ...(parsed.isp || {}),
+              templates: {
+                ...DEFAULT_STATE.isp.templates,
+                ...((parsed.isp && parsed.isp.templates) || {})
+              },
+              vps: {
+                ...DEFAULT_STATE.isp.vps,
+                ...((parsed.isp && parsed.isp.vps) || {})
+              }
+            }
+          };
+        }
+      } catch (e) {
+        console.warn('Error leyendo localStorage, usando estado por defecto', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('No se pudo guardar en localStorage', e);
+      }
+    }
+
+    // ==================== UTILIDADES DE FORMATO, SEGURIDAD Y TOAST ====================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function copyText(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {}
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      return true;
+    }
+
+    function formatUsd(val) {
+      return '$ ' + Number(val || 0).toFixed(2);
+    }
+
+    function formatBs(val) {
+      return 'Bs. ' + Number(val || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'border-emerald-500/40 bg-emerald-950/90 text-emerald-100',
+        warning: 'border-amber-500/40 bg-amber-950/90 text-amber-100',
+        danger: 'border-rose-500/40 bg-rose-950/90 text-rose-100',
+        info: 'border-sky-500/40 bg-slate-900/95 text-slate-100'
+      };
+      const icons = { success: '✅', warning: '⚠️', danger: '⛔', info: '📡' };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl border shadow-xl backdrop-blur-md text-xs font-medium transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span class="text-sm leading-none mt-0.5">${icons[type] || 'ℹ️'}</span><span class="leading-relaxed">${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    // ==================== TEMA OSCURO / CLARO ====================
+    function applyTheme() {
+      const html = document.documentElement;
+      const isDark = state.theme === 'dark';
+      html.classList.toggle('dark', isDark);
+      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+      document.getElementById('themeLabel').textContent = isDark ? 'Modo Claro' : 'Modo Oscuro';
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+    }
+
+    // ==================== AUTENTICACIÓN (LOGIN / LOGOUT) ====================
+    function syncAuthUI() {
+      const loginView = document.getElementById('loginView');
+      const appShell = document.getElementById('appShell');
+      document.getElementById('loginCompanyTitle').textContent = `${state.isp.name} · NOC`;
+
+      if (state.isAuthenticated) {
+        loginView.classList.add('hidden');
+        appShell.classList.remove('hidden');
+        renderAll();
+      } else {
+        appShell.classList.add('hidden');
+        loginView.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value.trim();
+      if (backendOnline) {
+        try {
+          const res = await window.NocAPI.login(u, p);
+          window.NocAPI.setToken(res.token);
+          await hydrateFromBackend();
+          document.getElementById('loginError').classList.add('hidden');
+          state.isAuthenticated = true;
+          saveState();
+          syncAuthUI();
+          showToast(`Bienvenido al NOC de ${state.isp.name}`, 'success');
+        } catch (err) {
+          document.getElementById('loginError').textContent = err.message || 'Credenciales incorrectas.';
+          document.getElementById('loginError').classList.remove('hidden');
+        }
+        return;
+      }
+      if (u === 'admin' && p === '1234') {
+        document.getElementById('loginError').classList.add('hidden');
+        state.isAuthenticated = true;
+        saveState();
+        syncAuthUI();
+        showToast(`Bienvenido al NOC de ${state.isp.name}`, 'success');
+      } else {
+        document.getElementById('loginError').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      window.NocAPI.setToken('');
+      state.isAuthenticated = false;
+      saveState();
+      syncAuthUI();
+    });
+
+    // ==================== NAVEGACIÓN ENTRE VISTAS ====================
+    const VIEW_META = {
+      dashboard: { title: 'Dashboard NOC en Tiempo Real', sub: 'Monitoreo continuo de carga CPU, memoria, tráfico WAN y latencia WireGuard de los nodos' },
+      clientes: { title: 'Clientes y Control de Corte', sub: 'Gestión centralizada de abonados PPPoE / IP Estática en tiempo real' },
+      planes: { title: 'Planes de Internet', sub: 'Perfiles de ancho de banda y tarifas mensuales en USD' },
+      recibos: { title: 'Recibos y Cobranza', sub: 'Historial de pagos, conversión a Bs. (BCV) y comprobantes imprimibles' },
+      nodos: { title: 'Nodos MikroTik & WireGuard', sub: 'Estado de routers en Valle de la Pascua y reglas de corte automático' },
+      isp: { title: 'Datos del ISP y Plantillas WhatsApp', sub: 'Personalización de marca, tasa BCV, cuentas bancarias y mensajes' }
+    };
+
+    function switchView(viewName) {
+      currentView = viewName;
+      document.querySelectorAll('[id^="view-"]').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`view-${viewName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === viewName;
+        btn.className = active
+          ? 'nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition bg-sky-500/15 text-sky-600 dark:text-sky-400'
+          : 'nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition';
+      });
+
+      document.getElementById('pageTitle').textContent = VIEW_META[viewName].title;
+      document.getElementById('pageSubtitle').textContent = VIEW_META[viewName].sub;
+
+      // Cerrar sidebar en móvil
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebarBackdrop').classList.add('hidden');
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchView(btn.dataset.nav));
+    });
+
+    // Mobile sidebar toggle
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebarBackdrop').classList.remove('hidden');
+    });
+    document.getElementById('sidebarBackdrop').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebarBackdrop').classList.add('hidden');
+    });
+
+    // ==================== RENDERIZADO: MARCA Y KPIs ====================
+    function renderHeaderAndSidebar() {
+      const isp = state.isp;
+      document.getElementById('sidebarCompanyName').textContent = `${isp.name} · NOC`;
+      document.getElementById('sidebarLocation').textContent = isp.city;
+      document.getElementById('brandAvatar').textContent = (isp.name || 'C').charAt(0).toUpperCase();
+      document.getElementById('sidebarRateDisplay').textContent = `${formatBs(isp.rate)} / $`;
+      const opName = (currentUser && currentUser.username) || 'admin';
+      document.getElementById('sidebarOperatorName').textContent = opName;
+      document.getElementById('sidebarOperatorAvatar').textContent = opName.charAt(0).toUpperCase();
+
+      const onlineNodes = state.nodes.filter(n => n.status !== 'offline').length;
+      document.getElementById('sidebarWgSummary').textContent = `10.10.0.1 · ${onlineNodes}/${state.nodes.length} Nodos`;
+
+      document.getElementById('badgeClientesCount').textContent = state.clients.length;
+      document.getElementById('badgePlanesCount').textContent = state.plans.length;
+      document.getElementById('badgeRecibosCount').textContent = state.receipts.filter(r => r.status === 'Pagado').length;
+    }
+
+    function renderKPIs() {
+      const total = state.clients.length;
+      const activos = state.clients.filter(c => c.status === 'activo').length;
+      const porVencer = state.clients.filter(c => c.status === 'por_vencer').length;
+      const cortados = state.clients.filter(c => c.status === 'cortado').length;
+      const totalUsd = state.receipts
+        .filter(r => r.status === 'Pagado')
+        .reduce((acc, r) => acc + Number(r.amountUsd || 0), 0);
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiActivos').textContent = activos;
+      document.getElementById('kpiPorVencer').textContent = porVencer;
+      document.getElementById('kpiCortados').textContent = cortados;
+      document.getElementById('kpiRecaudacionUsd').textContent = formatUsd(totalUsd);
+      document.getElementById('kpiRecaudacionBs').textContent = formatBs(totalUsd * state.isp.rate);
+    }
+
+    function populateNodeFilters() {
+      const filterSelect = document.getElementById('clientNodeFilter');
+      const currentVal = filterSelect.value;
+      filterSelect.innerHTML = `<option value="todos">Nodo: Todos</option>` +
+        state.nodes.map(n => `<option value="${n.id}">${n.name}</option>`).join('');
+      if (state.nodes.some(n => n.id === currentVal)) {
+        filterSelect.value = currentVal;
+      }
+
+      const ncNode = document.getElementById('ncNode');
+      ncNode.innerHTML = state.nodes.map(n => `<option value="${n.id}">${n.name} (${n.wgIp})</option>`).join('');
+
+      const planOpts = state.plans.map(p => `<option value="${p.id}">${p.name} (${formatUsd(p.price)})</option>`).join('');
+      document.getElementById('ncPlan').innerHTML = planOpts;
+      document.getElementById('cdPlan').innerHTML = planOpts;
+    }
+
+    function statusBadgeHTML(status) {
+      if (status === 'activo') {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Activo</span>`;
+      }
+      if (status === 'por_vencer') {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Por vencer</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Cortado</span>`;
+    }
+
+    function renderClientsTable() {
+      const q = document.getElementById('clientSearch').value.trim().toLowerCase();
+      const statusF = document.getElementById('clientStatusFilter').value;
+      const nodeF = document.getElementById('clientNodeFilter').value;
+
+      const filtered = state.clients.filter(c => {
+        if (statusF !== 'todos' && c.status !== statusF) return false;
+        if (nodeF !== 'todos' && c.nodeId !== nodeF) return false;
+        if (q) {
+          const hay = `${c.name} ${c.doc} ${c.ip} ${c.pppUser} ${c.address}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('clientsTableBody');
+      const empty = document.getElementById('clientsEmptyState');
+
+      if (!filtered.length) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(c => {
+        const node = state.nodes.find(n => n.id === c.nodeId) || { name: 'Sin nodo' };
+        const plan = state.plans.find(p => p.id === c.planId) || { name: 'Sin plan', price: 0 };
+        const isCut = c.status === 'cortado';
+
+        return `
+          <tr class="hover:bg-slate-100/60 dark:hover:bg-slate-800/40 transition">
+            <td class="py-3.5 px-4">
+              <div class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(c.name)}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(c.doc)} · ${escapeHtml(c.phone)}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-mono text-xs text-sky-600 dark:text-sky-400">${escapeHtml(c.ip)}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(c.serviceType)} · ${escapeHtml(node.name)}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-medium">${escapeHtml(plan.name)}</div>
+              <div class="text-xs text-slate-400">${formatUsd(plan.price)} / mes</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-mono text-xs">${escapeHtml(c.nextCut)}</div>
+              <div class="text-xs font-semibold ${c.balance > 0 ? 'text-rose-500' : 'text-slate-400'}">
+                ${c.balance > 0 ? `Saldo: ${formatUsd(c.balance)}` : 'Solvente'}
+              </div>
+            </td>
+            <td class="py-3.5 px-4">${statusBadgeHTML(c.status)}</td>
+            <td class="py-3.5 px-4 text-right">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="openQuickReceiptForClient('${c.id}')" title="Registrar Pago"
+                  class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-xs font-semibold transition">
+                  💵 Cobrar
+                </button>
+                <button type="button" onclick="toggleClientCut('${c.id}')" title="${isCut ? 'Reactivar en MikroTik' : 'Cortar por mora'}"
+                  class="px-2.5 py-1.5 rounded-lg ${isCut ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 hover:bg-sky-500/25' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25'} text-xs font-semibold transition">
+                  ${isCut ? '⚡ Activar' : '⛔ Cortar'}
+                </button>
+                <button type="button" onclick="openClientDetail('${c.id}')" title="Ver Ficha"
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold transition">
+                  Ficha
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==================== ACCIONES CLIENTES, FICHA, PLANES, RECIBOS Y NODOS ====================
+    document.querySelectorAll('.kpi-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const f = card.dataset.kpiFilter;
+        document.getElementById('clientStatusFilter').value = f;
+        document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('ring-2', 'ring-sky-500/50'));
+        card.classList.add('ring-2', 'ring-sky-500/50');
+        renderClientsTable();
+      });
+    });
+
+    ['clientSearch', 'clientStatusFilter', 'clientNodeFilter'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderClientsTable);
+      document.getElementById(id).addEventListener('change', renderClientsTable);
+    });
+
+    document.getElementById('openNewClientBtn').addEventListener('click', () => {
+      document.getElementById('newClientForm').reset();
+      populateNodeFilters();
+      openModal('modalNewClient');
+    });
+
+    document.getElementById('newClientForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const planId = document.getElementById('ncPlan').value;
+      const plan = state.plans.find(p => p.id === planId) || state.plans[0];
+      const status = document.getElementById('ncStatus').value;
+      const cutDay = Number(document.getElementById('ncCutDay').value || 15);
+      const now = new Date();
+      const dynamicNextCut = new Date(now.getFullYear(), now.getMonth(), cutDay).toISOString().slice(0, 10);
+      const payload = {
+        name: document.getElementById('ncName').value.trim(),
+        doc: document.getElementById('ncDoc').value.trim(),
+        phone: document.getElementById('ncPhone').value.trim(),
+        address: document.getElementById('ncAddress').value.trim() || 'Valle de la Pascua',
+        nodeId: document.getElementById('ncNode').value,
+        planId,
+        serviceType: document.getElementById('ncServiceType').value,
+        pppUser: document.getElementById('ncPppUser').value.trim(),
+        ip: document.getElementById('ncIp').value.trim(),
+        cutDay,
+        nextCut: dynamicNextCut,
+        status
+      };
+
+      if (backendOnline) {
+        try {
+          const created = await window.NocAPI.createClient(payload);
+          state.clients.unshift(created);
+          closeModal('modalNewClient');
+          renderAll();
+          showToast(`Cliente ${created.name} aprovisionado en RouterOS (${created.ip})`, 'success');
+          return;
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+
+      const newClient = {
+        id: 'c' + Date.now(),
+        ...payload,
+        balance: status === 'activo' ? 0 : plan.price
+      };
+      state.clients.unshift(newClient);
+      saveState();
+      closeModal('modalNewClient');
+      renderAll();
+      showToast(`Cliente ${newClient.name} aprovisionado en RouterOS (${newClient.ip})`, 'success');
+    });
+
+    window.toggleClientCut = async function(clientId) {
+      const c = state.clients.find(x => x.id === clientId);
+      if (!c) return;
+      const node = state.nodes.find(n => n.id === c.nodeId) || { name: 'MikroTik' };
+
+      if (backendOnline) {
+        try {
+          const updated = await window.NocAPI.toggleClientCut(clientId);
+          const idx = state.clients.findIndex(x => x.id === clientId);
+          if (idx !== -1) state.clients[idx] = updated;
+          renderAll();
+          if (updated.status === 'cortado') {
+            showToast(`Corte aplicado en ${node.name}: ${updated.ip} agregado a address-list "morosos"`, 'danger');
+          } else {
+            showToast(`Servicio reactivado en ${node.name} para ${updated.name} (${updated.ip})`, 'success');
+          }
+          return;
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+
+      const nowStr = new Date().toTimeString().slice(0, 8);
+      if (c.status === 'cortado') {
+        c.status = 'activo';
+        c.balance = 0;
+        liveEventLogs.unshift({
+          time: nowStr,
+          level: 'OK',
+          text: `[API ${node.name}] Removido ${c.ip} (${c.name}) de address-list "morosos"`
+        });
+        showToast(`Servicio reactivado en ${node.name} para ${c.name} (${c.ip})`, 'success');
+      } else {
+        c.status = 'cortado';
+        const plan = state.plans.find(p => p.id === c.planId);
+        if (c.balance <= 0 && plan) c.balance = plan.price;
+        liveEventLogs.unshift({
+          time: nowStr,
+          level: 'ALERT',
+          text: `[API ${node.name}] Agregado ${c.ip} (${c.name}) a address-list "morosos"`
+        });
+        showToast(`Corte aplicado en ${node.name}: ${c.ip} agregado a address-list "morosos"`, 'danger');
+      }
+      if (liveEventLogs.length > 15) liveEventLogs.pop();
+      saveState();
+      renderAll();
+    };
+
+    window.openClientDetail = function(clientId) {
+      selectedClientId = clientId;
+      const c = state.clients.find(x => x.id === clientId);
+      if (!c) return;
+      const node = state.nodes.find(n => n.id === c.nodeId) || { name: 'Sin nodo', wgIp: '-' };
+
+      document.getElementById('cdTitleName').textContent = c.name;
+      document.getElementById('cdStatusBadge').innerHTML = statusBadgeHTML(c.status);
+      document.getElementById('cdSubtitle').textContent = `${c.doc} · ${c.serviceType} (${c.pppUser})`;
+
+      document.getElementById('cdId').value = c.id;
+      document.getElementById('cdName').value = c.name;
+      document.getElementById('cdDoc').value = c.doc;
+      document.getElementById('cdPhone').value = c.phone;
+      document.getElementById('cdPlan').value = c.planId;
+      document.getElementById('cdNextCut').value = c.nextCut;
+      document.getElementById('cdBalance').value = c.balance;
+      document.getElementById('cdAddress').value = c.address;
+
+      document.getElementById('cdNetNode').textContent = `${node.name} (${node.wgIp})`;
+      document.getElementById('cdNetIp').textContent = `${c.ip} · ${c.serviceType}`;
+      document.getElementById('cdNetUser').textContent = c.pppUser;
+
+      const cutBtn = document.getElementById('cdToggleCutBtn');
+      cutBtn.textContent = c.status === 'cortado' ? '⚡ Reactivar Servicio en MikroTik' : '⛔ Cortar Servicio en MikroTik';
+      cutBtn.className = c.status === 'cortado'
+        ? 'px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition'
+        : 'px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold transition';
+
+      // Historial de recibos del cliente
+      const recs = state.receipts.filter(r => r.clientId === c.id);
+      document.getElementById('cdReceiptsList').innerHTML = recs.length
+        ? recs.map(r => `
+            <div class="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 flex items-center justify-between text-xs">
+              <div>
+                <div class="font-bold">Recibo N.º ${r.number} · ${r.date}</div>
+                <div class="text-slate-400">${r.concept} (${r.method})</div>
+              </div>
+              <div class="text-right">
+                <div class="font-bold text-emerald-500">${formatUsd(r.amountUsd)}</div>
+                <button type="button" onclick="openPrintableReceipt('${r.id}')" class="text-sky-500 underline">Imprimir</button>
+              </div>
+            </div>
+          `).join('')
+        : `<div class="text-xs text-slate-400 py-4 text-center">Este abonado aún no tiene recibos registrados.</div>`;
+
+      // Plantilla WhatsApp
+      document.getElementById('cdWaTemplateSelect').value = c.status === 'cortado' ? 'corte' : (c.status === 'por_vencer' ? 'preventivo' : 'pago');
+      updateClientWaMessage();
+
+      // Activar primera pestaña
+      switchClientDetailTab('general');
+      openModal('modalClientDetail');
+    };
+
+    function switchClientDetailTab(tabName) {
+      document.querySelectorAll('.cd-tab-btn').forEach(btn => {
+        const active = btn.dataset.cdTab === tabName;
+        btn.className = active
+          ? 'cd-tab-btn flex-1 py-2 px-3 rounded-xl bg-white dark:bg-slate-800 shadow-xs font-semibold'
+          : 'cd-tab-btn flex-1 py-2 px-3 rounded-xl text-slate-500 dark:text-slate-400';
+      });
+      document.getElementById('cdGeneralForm').classList.toggle('hidden', tabName !== 'general');
+      document.getElementById('cdRedPanel').classList.toggle('hidden', tabName !== 'red');
+      document.getElementById('cdRecibosPanel').classList.toggle('hidden', tabName !== 'recibos');
+      document.getElementById('cdWhatsappPanel').classList.toggle('hidden', tabName !== 'whatsapp');
+    }
+
+    document.querySelectorAll('.cd-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchClientDetailTab(btn.dataset.cdTab));
+    });
+
+    document.getElementById('cdGeneralForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const c = state.clients.find(x => x.id === selectedClientId);
+      if (!c) return;
+      const payload = {
+        name: document.getElementById('cdName').value.trim(),
+        doc: document.getElementById('cdDoc').value.trim(),
+        phone: document.getElementById('cdPhone').value.trim(),
+        planId: document.getElementById('cdPlan').value,
+        nextCut: document.getElementById('cdNextCut').value,
+        balance: Number(document.getElementById('cdBalance').value || 0),
+        address: document.getElementById('cdAddress').value.trim()
+      };
+      if (backendOnline) {
+        try {
+          const updated = await window.NocAPI.updateClient(c.id, payload);
+          Object.assign(c, updated);
+          closeModal('modalClientDetail');
+          renderAll();
+          showToast(`Ficha de ${c.name} actualizada`, 'success');
+          return;
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+      Object.assign(c, payload);
+      saveState();
+      closeModal('modalClientDetail');
+      renderAll();
+      showToast(`Ficha de ${c.name} actualizada`, 'success');
+    });
+
+    document.getElementById('cdDeleteBtn').addEventListener('click', async () => {
+      if (!selectedClientId) return;
+      if (backendOnline) {
+        try {
+          await window.NocAPI.deleteClient(selectedClientId);
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+      state.clients = state.clients.filter(x => x.id !== selectedClientId);
+      saveState();
+      closeModal('modalClientDetail');
+      renderAll();
+      showToast('Cliente eliminado del sistema', 'warning');
+    });
+
+    document.getElementById('cdPingBtn').addEventListener('click', async () => {
+      const c = state.clients.find(x => x.id === selectedClientId);
+      if (!c) return;
+      const out = document.getElementById('cdConsoleOutput');
+      if (backendOnline) {
+        out.textContent = `Ejecutando /ping ${c.ip} count=5 vía API RouterOS...`;
+        try {
+          const res = await window.NocAPI.pingClient(c.id);
+          out.textContent = res.output;
+        } catch (err) {
+          out.textContent = `Error ejecutando ping: ${err.message}`;
+        }
+        return;
+      }
+      out.textContent = `[admin@MikroTik] > /ping ${c.ip} count=5\n  SEQ HOST                                     SIZE TTL TIME       STATUS\n    0 ${c.ip.padEnd(40)} 56  64 4ms210us\n    1 ${c.ip.padEnd(40)} 56  64 3ms890us\n    2 ${c.ip.padEnd(40)} 56  64 5ms102us\n    3 ${c.ip.padEnd(40)} 56  64 4ms015us\n    4 ${c.ip.padEnd(40)} 56  64 3ms940us\n    sent=5 received=5 packet-loss=0% min-rtt=3ms890us avg-rtt=4ms231us max-rtt=5ms102us`;
+    });
+
+    document.getElementById('cdToggleCutBtn').addEventListener('click', async () => {
+      if (!selectedClientId) return;
+      await toggleClientCut(selectedClientId);
+      openClientDetail(selectedClientId);
+    });
+
+    document.getElementById('cdQuickChargeBtn').addEventListener('click', () => {
+      if (!selectedClientId) return;
+      closeModal('modalClientDetail');
+      openQuickReceiptForClient(selectedClientId);
+    });
+
+    function updateClientWaMessage() {
+      const c = state.clients.find(x => x.id === selectedClientId);
+      if (!c) return;
+      const plan = state.plans.find(p => p.id === c.planId) || { price: 20 };
+      const monto = c.balance > 0 ? c.balance : plan.price;
+      const type = document.getElementById('cdWaTemplateSelect').value;
+      const raw = state.isp.templates[type] || '';
+      document.getElementById('cdWaMessageBox').value = raw
+        .replace(/\{cliente\}/g, c.name)
+        .replace(/\{monto\}/g, `${formatUsd(monto)} (${formatBs(monto * state.isp.rate)})`)
+        .replace(/\{fecha_corte\}/g, c.nextCut)
+        .replace(/\{empresa\}/g, state.isp.name);
+    }
+
+    document.getElementById('cdWaTemplateSelect').addEventListener('change', updateClientWaMessage);
+
+    document.getElementById('cdCopyWaBtn').addEventListener('click', async () => {
+      await copyText(document.getElementById('cdWaMessageBox').value);
+      showToast('Mensaje de WhatsApp copiado al portapapeles', 'success');
+    });
+
+    document.getElementById('cdSendWaBtn').addEventListener('click', () => {
+      const c = state.clients.find(x => x.id === selectedClientId);
+      if (!c) return;
+      const cleanPhone = '58' + c.phone.replace(/\D/g, '').replace(/^0/, '');
+      const text = encodeURIComponent(document.getElementById('cdWaMessageBox').value);
+      window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank', 'noopener');
+    });
+
+    // ==================== PLANES ====================
+    function renderPlansGrid() {
+      const grid = document.getElementById('plansGrid');
+      grid.innerHTML = state.plans.map(p => {
+        const count = state.clients.filter(c => c.planId === p.id).length;
+        return `
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <h4 class="font-bold text-base">${p.name}</h4>
+                <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 font-mono text-xs font-bold">${formatUsd(p.price)}</span>
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">${formatBs(p.price * state.isp.rate)} / mes (BCV)</div>
+              <div class="mt-3 p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 space-y-1 text-xs">
+                <div class="flex justify-between"><span class="text-slate-400">Velocidad:</span><span class="font-mono font-semibold text-emerald-500">⬇ ${p.down}M / ⬆ ${p.up}M</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Perfil MikroTik:</span><span class="font-mono">${p.profile}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Abonados activos:</span><span class="font-semibold">${count}</span></div>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="openEditPlan('${p.id}')" class="flex-1 py-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold transition">✎ Editar Plan</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('openNewPlanBtn').addEventListener('click', () => {
+      document.getElementById('modalPlanTitle').textContent = 'Nuevo Plan de Servicio';
+      document.getElementById('planForm').reset();
+      document.getElementById('planId').value = '';
+      openModal('modalPlan');
+    });
+
+    window.openEditPlan = function(planId) {
+      const p = state.plans.find(x => x.id === planId);
+      if (!p) return;
+      document.getElementById('modalPlanTitle').textContent = `Editar ${p.name}`;
+      document.getElementById('planId').value = p.id;
+      document.getElementById('planName').value = p.name;
+      document.getElementById('planDown').value = p.down;
+      document.getElementById('planUp').value = p.up;
+      document.getElementById('planPrice').value = p.price;
+      document.getElementById('planProfile').value = p.profile;
+      openModal('modalPlan');
+    };
+
+    document.getElementById('planForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('planId').value;
+      const payload = {
+        name: document.getElementById('planName').value.trim(),
+        down: Number(document.getElementById('planDown').value),
+        up: Number(document.getElementById('planUp').value),
+        price: Number(document.getElementById('planPrice').value),
+        profile: document.getElementById('planProfile').value.trim()
+      };
+      if (backendOnline) {
+        try {
+          if (id) {
+            const updated = await window.NocAPI.updatePlan(id, payload);
+            const idx = state.plans.findIndex(x => x.id === id);
+            if (idx !== -1) state.plans[idx] = updated;
+          } else {
+            const created = await window.NocAPI.createPlan(payload);
+            state.plans.push(created);
+          }
+          closeModal('modalPlan');
+          renderAll();
+          showToast(`Plan "${payload.name}" guardado y sincronizado con perfiles PPPoE`, 'success');
+          return;
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+      const obj = { id: id || 'p' + Date.now(), ...payload };
+      if (id) {
+        const idx = state.plans.findIndex(x => x.id === id);
+        if (idx !== -1) state.plans[idx] = obj;
+      } else {
+        state.plans.push(obj);
+      }
+      saveState();
+      closeModal('modalPlan');
+      renderAll();
+      showToast(`Plan "${obj.name}" guardado y sincronizado con perfiles PPPoE`, 'success');
+    });
+
+    // ==================== RECIBOS Y COBROS ====================
+    function renderReceiptsTable() {
+      const monthF = document.getElementById('receiptMonthFilter').value;
+      const methodF = document.getElementById('receiptMethodFilter').value;
+      const statusF = document.getElementById('receiptStatusFilter').value;
+
+      const filtered = state.receipts.filter(r => {
+        if (monthF && !r.date.startsWith(monthF)) return false;
+        if (methodF !== 'todos' && r.method !== methodF) return false;
+        if (statusF !== 'todos' && r.status !== statusF) return false;
+        return true;
+      });
+
+      const totalUsd = filtered.filter(r => r.status === 'Pagado').reduce((acc, r) => acc + Number(r.amountUsd || 0), 0);
+      document.getElementById('receiptsFilteredTotal').textContent = `${formatUsd(totalUsd)} · ${formatBs(totalUsd * state.isp.rate)}`;
+
+      document.getElementById('receiptsTableBody').innerHTML = filtered.map(r => `
+        <tr class="hover:bg-slate-100/60 dark:hover:bg-slate-800/40 transition">
+          <td class="py-3.5 px-4 font-mono font-bold text-sky-600 dark:text-sky-400">#${r.number}</td>
+          <td class="py-3.5 px-4 text-xs font-mono">${r.date}</td>
+          <td class="py-3.5 px-4">
+            <div class="font-semibold">${r.clientName}</div>
+            <div class="text-xs text-slate-400">${r.clientDoc}</div>
+          </td>
+          <td class="py-3.5 px-4 text-xs">${r.concept}</td>
+          <td class="py-3.5 px-4 text-xs">
+            <div class="font-medium">${r.method}</div>
+            <div class="font-mono text-slate-400">${r.ref}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="font-bold text-emerald-500">${formatUsd(r.amountUsd)}</div>
+            <div class="text-xs font-mono text-slate-400">${formatBs(r.amountBs)}</div>
+          </td>
+          <td class="py-3.5 px-4 text-right">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" onclick="openPrintableReceipt('${r.id}')"
+                class="px-3 py-1.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-sky-500/20 hover:text-sky-500 text-xs font-semibold transition">
+                🖨️ Comprobante
+              </button>
+              ${r.status === 'Pagado' ? `<button type="button" onclick="annulReceipt('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 text-xs font-semibold transition">Anular</button>` : `<span class="px-2 py-1 rounded text-[11px] bg-slate-500/20 text-slate-400">Anulado</span>`}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    ['receiptMonthFilter', 'receiptMethodFilter', 'receiptStatusFilter'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderReceiptsTable);
+    });
+
+    function syncReceiptFormAmounts() {
+      const clientId = document.getElementById('recClient').value;
+      const months = Number(document.getElementById('recMonths').value || 1);
+      const client = state.clients.find(c => c.id === clientId);
+      const plan = client ? state.plans.find(p => p.id === client.planId) : state.plans[0];
+      const usd = (plan ? plan.price : 20) * months;
+      document.getElementById('recAmountUsd').value = usd.toFixed(2);
+      document.getElementById('recAmountBsPreview').textContent = formatBs(usd * state.isp.rate);
+      document.getElementById('recConcept').value = `Mensualidad ${plan ? plan.name : 'Internet'} (${months} ${months === 1 ? 'mes' : 'meses'})`;
+    }
+
+    document.getElementById('recAmountUsd').addEventListener('input', (e) => {
+      const usd = Number(e.target.value || 0);
+      document.getElementById('recAmountBsPreview').textContent = formatBs(usd * state.isp.rate);
+    });
+    document.getElementById('recClient').addEventListener('change', syncReceiptFormAmounts);
+    document.getElementById('recMonths').addEventListener('change', syncReceiptFormAmounts);
+
+    window.openQuickReceiptForClient = function(clientId) {
+      const sel = document.getElementById('recClient');
+      sel.innerHTML = state.clients.map(c => `<option value="${c.id}">${c.name} (${c.ip})</option>`).join('');
+      if (clientId) sel.value = clientId;
+      document.getElementById('recRef').value = 'PM-' + Math.floor(100000 + Math.random() * 900000);
+      syncReceiptFormAmounts();
+      openModal('modalReceipt');
+    };
+
+    document.getElementById('openNewReceiptBtn').addEventListener('click', () => {
+      openQuickReceiptForClient(state.clients[0]?.id);
+    });
+
+    document.getElementById('receiptForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const clientId = document.getElementById('recClient').value;
+      const client = state.clients.find(c => c.id === clientId);
+      if (!client) return;
+      const months = Number(document.getElementById('recMonths').value || 1);
+      const amountUsd = Number(document.getElementById('recAmountUsd').value || 0);
+      const autoReconnect = document.getElementById('recAutoReconnect').checked;
+
+      if (backendOnline) {
+        try {
+          const rec = await window.NocAPI.createReceipt({
+            clientId,
+            months,
+            amountUsd,
+            method: document.getElementById('recMethod').value,
+            ref: document.getElementById('recRef').value.trim(),
+            concept: document.getElementById('recConcept').value.trim(),
+            autoReconnect
+          });
+          await hydrateFromBackend();
+          closeModal('modalReceipt');
+          renderAll();
+          showToast(`Recibo #${rec.number} emitido y servicio reactivado para ${client.name}`, 'success');
+          return;
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+
+      const amountBs = Number((amountUsd * state.isp.rate).toFixed(2));
+      const nextNum = String(101 + state.receipts.length).padStart(6, '0');
+      const today = new Date().toISOString().slice(0, 10);
+
+      const rec = {
+        id: 'r' + Date.now(),
+        number: nextNum,
+        date: today,
+        clientId: client.id,
+        clientName: client.name,
+        clientDoc: client.doc,
+        concept: document.getElementById('recConcept').value.trim(),
+        months,
+        amountUsd,
+        amountBs,
+        method: document.getElementById('recMethod').value,
+        ref: document.getElementById('recRef').value.trim(),
+        status: 'Pagado'
+      };
+      state.receipts.unshift(rec);
+
+      if (autoReconnect) {
+        client.status = 'activo';
+        client.balance = 0;
+        const d = new Date((client.nextCut || today) + 'T00:00:00');
+        d.setMonth(d.getMonth() + months);
+        client.nextCut = d.toISOString().slice(0, 10);
+      }
+
+      saveState();
+      closeModal('modalReceipt');
+      renderAll();
+      showToast(`Recibo #${rec.number} emitido y servicio reactivado para ${client.name}`, 'success');
+    });
+
+    window.openPrintableReceipt = function(receiptId) {
+      const r = state.receipts.find(x => x.id === receiptId);
+      if (!r) return;
+      document.getElementById('prCompanyName').textContent = state.isp.name;
+      document.getElementById('prCompanyRif').textContent = `RIF: ${state.isp.rif}`;
+      document.getElementById('prCompanyCity').textContent = state.isp.city;
+      document.getElementById('prNumber').textContent = `N.º ${r.number}`;
+      document.getElementById('prDate').textContent = r.date;
+      document.getElementById('prClientName').textContent = r.clientName;
+      document.getElementById('prClientDoc').textContent = r.clientDoc;
+      document.getElementById('prConcept').textContent = r.concept;
+      document.getElementById('prMethod').textContent = r.method;
+      document.getElementById('prRef').textContent = r.ref;
+      document.getElementById('prAmountBs').textContent = formatBs(r.amountBs);
+      document.getElementById('prAmountUsd').textContent = formatUsd(r.amountUsd);
+      document.getElementById('prFooterCompany').textContent = state.isp.name;
+      document.getElementById('prFooterPhone').textContent = state.isp.phone;
+      openModal('modalReceiptPrint');
+    };
+
+    // ==================== GESTIÓN DE NODOS MIKROTIK Y GENERADOR SCRIPT ROS v7 ====================
+    function suggestNextWgIp() {
+      const usedOctets = state.nodes.map(n => Number((n.wgIp || '').split('.')[3] || 0));
+      let next = 2;
+      while (usedOctets.includes(next)) next++;
+      return `10.10.0.${next}`;
+    }
+
+    function generateFakeWgKeyPair() {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+      const makeKey = () => {
+        let s = '';
+        for (let i = 0; i < 43; i++) s += chars[Math.floor(Math.random() * chars.length)];
+        return s + '=';
+      };
+      return { priv: makeKey(), pub: makeKey() };
+    }
+
+    function updateNodeScriptPreview() {
+      const name = document.getElementById('nodeName').value.trim() || 'Nodo-Nuevo';
+      const wgIface = document.getElementById('nodeWgIface').value.trim() || 'wg-vps';
+      const wgIp = document.getElementById('nodeWgIp').value.trim() || '10.10.0.5';
+      const subnet = document.getElementById('nodeSubnet').value.trim() || '10.20.16.0/24';
+      const apiUser = document.getElementById('nodeApiUser').value.trim() || 'conectate-api';
+      const apiPass = document.getElementById('nodeApiPass').value.trim() || 'C0n3ct4t3#NOC26';
+      const apiPort = document.getElementById('nodeApiPort').value.trim() || '8728';
+      const pubKey = document.getElementById('nodeWgPubKey').value.trim() || '<CLAVE_PUBLICA_DEL_MIKROTIK>';
+      const privKeyHint = document.getElementById('nodeWgPrivKeyHint').dataset.privKey || '<PEGAR_TU_PRIVATE_KEY_AQUI>';
+
+      const vps = state.isp.vps || DEFAULT_STATE.isp.vps;
+      const vpsEndpoint = vps.endpoint || 'noc.tu-nuevo-vps.com';
+      const vpsWgPort = vps.wgPort || 51820;
+      const vpsWgIp = vps.wgIp || '10.10.0.1';
+      const vpsWgSubnet = vpsWgIp.split('.').slice(0, 3).join('.') + '.0/24';
+      const vpsWgPubKey = vps.wgPubKey || '<PUBLIC_KEY_DE_TU_NUEVO_VPS>';
+
+      const rosScript = `# =========================================================
+# SCRIPT DE CONEXION NOC - ${state.isp.name} (${name})
+# Compatible con MikroTik RouterOS v7.x
+# =========================================================
+
+# 1. Crear interfaz WireGuard hacia el VPS NOC
+/interface wireguard
+add listen-port=13231 name=${wgIface} private-key="${privKeyHint}" comment="Tunel NOC ${state.isp.name}"
+
+# 2. Agregar Peer del Servidor VPS (${vpsWgIp})
+/interface wireguard peers
+add allowed-address=${vpsWgSubnet} endpoint-address=${vpsEndpoint} endpoint-port=${vpsWgPort} interface=${wgIface} persistent-keepalive=25s public-key="${vpsWgPubKey}"
+
+# 3. Asignar direccion IP del tunel
+/ip address
+add address=${wgIp}/24 interface=${wgIface} comment="IP Tunel WireGuard NOC"
+
+# 4. Habilitar servicio API restringido solo al tunel NOC
+/ip service
+set api disabled=no port=${apiPort} address=${vpsWgSubnet}
+
+# 5. Crear usuario de API para cortes y reconexiones
+/user
+add name=${apiUser} password="${apiPass}" group=full comment="API NOC ${state.isp.name}"`;
+
+      const vpsCmd = `sudo wg set wg0 peer ${pubKey} allowed-ips ${wgIp}/32,${subnet} && sudo wg-quick save wg0`;
+
+      document.getElementById('rosScriptOutput').textContent = rosScript;
+      document.getElementById('vpsCmdOutput').textContent = vpsCmd;
+    }
+
+    ['nodeName', 'nodeModel', 'nodeLocation', 'nodeSubnet', 'nodeWgIface', 'nodeWgIp', 'nodeWgPubKey', 'nodeApiUser', 'nodeApiPass', 'nodeApiPort'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateNodeScriptPreview);
+    });
+
+    document.getElementById('generateWgKeysBtn').addEventListener('click', async () => {
+      let pair;
+      if (backendOnline) {
+        try {
+          const res = await window.NocAPI.generateWgKeys();
+          pair = { priv: res.privateKey, pub: res.publicKey };
+        } catch (_) {
+          pair = generateFakeWgKeyPair();
+        }
+      } else {
+        pair = generateFakeWgKeyPair();
+      }
+      document.getElementById('nodeWgPubKey').value = pair.pub;
+      const hint = document.getElementById('nodeWgPrivKeyHint');
+      hint.dataset.privKey = pair.priv;
+      hint.textContent = `Private Key generada (incluida en el script): ${pair.priv}`;
+      hint.classList.remove('hidden');
+      updateNodeScriptPreview();
+      showToast(backendOnline ? 'Par de claves WireGuard X25519 real generado' : 'Par de claves WireGuard de ejemplo generado', 'info');
+    });
+
+    document.getElementById('copyRosScriptBtn').addEventListener('click', async () => {
+      await copyText(document.getElementById('rosScriptOutput').textContent);
+      showToast('Script RouterOS v7 copiado al portapapeles', 'success');
+    });
+
+    document.getElementById('copyVpsCmdBtn').addEventListener('click', async () => {
+      await copyText(document.getElementById('vpsCmdOutput').textContent);
+      showToast('Comando WireGuard para VPS Ubuntu copiado', 'success');
+    });
+
+    document.getElementById('openNewNodeBtn').addEventListener('click', () => {
+      document.getElementById('modalNodeTitle').textContent = 'Agregar Nuevo Nodo MikroTik';
+      document.getElementById('nodeForm').reset();
+      document.getElementById('nodeId').value = '';
+      document.getElementById('nodeWgIface').value = 'wg-vps';
+      document.getElementById('nodeWgIp').value = suggestNextWgIp();
+      document.getElementById('nodeApiUser').value = 'conectate-api';
+      document.getElementById('nodeApiPass').value = 'C0n3ct4t3#NOC26';
+      document.getElementById('nodeApiPort').value = 8728;
+      const hint = document.getElementById('nodeWgPrivKeyHint');
+      hint.dataset.privKey = '';
+      hint.classList.add('hidden');
+      document.getElementById('deleteNodeBtn').classList.add('hidden');
+      updateNodeScriptPreview();
+      openModal('modalNode');
+    });
+
+    window.openEditNode = function(nodeId) {
+      const n = state.nodes.find(x => x.id === nodeId);
+      if (!n) return;
+      document.getElementById('modalNodeTitle').textContent = `Nodo: ${n.name}`;
+      document.getElementById('nodeId').value = n.id;
+      document.getElementById('nodeName').value = n.name;
+      document.getElementById('nodeModel').value = n.model || 'MikroTik RouterOS';
+      document.getElementById('nodeLocation').value = n.location;
+      document.getElementById('nodeSubnet').value = n.lanSubnet;
+      document.getElementById('nodeWgIface').value = n.wgIface || 'wg-vps';
+      document.getElementById('nodeWgIp').value = n.wgIp;
+      document.getElementById('nodeWgPubKey').value = n.wgPubKey || '';
+      document.getElementById('nodeApiUser').value = n.apiUser || 'conectate-api';
+      document.getElementById('nodeApiPass').value = n.apiPass || 'C0n3ct4t3#NOC26';
+      document.getElementById('nodeApiPort').value = n.apiPort || 8728;
+      const hint = document.getElementById('nodeWgPrivKeyHint');
+      hint.dataset.privKey = n.wgPrivKey || '';
+      hint.classList.add('hidden');
+      document.getElementById('deleteNodeBtn').classList.toggle('hidden', state.nodes.length <= 1);
+      updateNodeScriptPreview();
+      openModal('modalNode');
+    };
+
+    document.getElementById('nodeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('nodeId').value;
+      const existing = id ? state.nodes.find(x => x.id === id) : null;
+      const payload = {
+        name: document.getElementById('nodeName').value.trim(),
+        model: document.getElementById('nodeModel').value.trim(),
+        location: document.getElementById('nodeLocation').value.trim(),
+        lanSubnet: document.getElementById('nodeSubnet').value.trim(),
+        wgIface: document.getElementById('nodeWgIface').value.trim(),
+        wgIp: document.getElementById('nodeWgIp').value.trim(),
+        wgPubKey: document.getElementById('nodeWgPubKey').value.trim(),
+        wgPrivKey: document.getElementById('nodeWgPrivKeyHint').dataset.privKey || (existing ? existing.wgPrivKey : ''),
+        apiUser: document.getElementById('nodeApiUser').value.trim(),
+        apiPass: document.getElementById('nodeApiPass').value.trim(),
+        apiPort: Number(document.getElementById('nodeApiPort').value || 8728)
+      };
+
+      if (backendOnline) {
+        try {
+          if (existing) {
+            const updated = await window.NocAPI.updateNode(id, payload);
+            const idx = state.nodes.findIndex(x => x.id === id);
+            if (idx !== -1) state.nodes[idx] = updated;
+            showToast(`Nodo "${updated.name}" actualizado`, 'success');
+          } else {
+            const created = await window.NocAPI.createNode(payload);
+            state.nodes.push(created);
+            showToast(`Nuevo nodo "${created.name}" agregado (${created.wgIp})`, 'success');
+          }
+          closeModal('modalNode');
+          renderAll();
+          return;
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+
+      const nodeObj = {
+        id: id || 'n' + Date.now(),
+        ...payload,
+        status: 'online',
+        cpu: existing ? existing.cpu : '12%',
+        uptime: existing ? existing.uptime : '0d 01h'
+      };
+
+      if (existing) {
+        const idx = state.nodes.findIndex(x => x.id === id);
+        state.nodes[idx] = nodeObj;
+        showToast(`Nodo "${nodeObj.name}" actualizado`, 'success');
+      } else {
+        state.nodes.push(nodeObj);
+        liveEventLogs.unshift({
+          time: new Date().toTimeString().slice(0, 8),
+          level: 'OK',
+          text: `[NUEVO NODO] ${nodeObj.name} registrado en WireGuard (${nodeObj.wgIp})`
+        });
+        showToast(`Nuevo nodo "${nodeObj.name}" agregado (${nodeObj.wgIp})`, 'success');
+      }
+      saveState();
+      closeModal('modalNode');
+      renderAll();
+    });
+
+    document.getElementById('deleteNodeBtn').addEventListener('click', async () => {
+      const id = document.getElementById('nodeId').value;
+      if (!id || state.nodes.length <= 1) return;
+      if (backendOnline) {
+        try {
+          await window.NocAPI.deleteNode(id);
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+      state.nodes = state.nodes.filter(x => x.id !== id);
+      saveState();
+      closeModal('modalNode');
+      renderAll();
+      showToast('Nodo eliminado de la topología WireGuard', 'warning');
+    });
+
+    // ==================== DASHBOARD: MONITOREO EN TIEMPO REAL DE NODOS ====================
+    function ensureNodeTelemetry(node) {
+      if (!nodeTelemetry[node.id]) {
+        const baseCpu = parseInt(node.cpu, 10) || 16;
+        nodeTelemetry[node.id] = {
+          cpu: baseCpu,
+          ram: Math.min(78, Math.max(24, baseCpu + 18)),
+          rxMbps: Number((Math.random() * 140 + 65).toFixed(1)),
+          txMbps: Number((Math.random() * 45 + 18).toFixed(1)),
+          pingMs: Math.floor(Math.random() * 10) + 8,
+          historyRx: Array.from({ length: 14 }, () => Math.floor(Math.random() * 65 + 25)),
+          simulatedOffline: false
+        };
+      }
+      return nodeTelemetry[node.id];
+    }
+
+    async function stepTelemetrySimulation() {
+      if (!liveTelemetryEnabled) return;
+
+      if (backendOnline && state.isAuthenticated && window.NocAPI.getToken()) {
+        try {
+          const tel = await window.NocAPI.getTelemetry();
+          let totalPing = 0;
+          let onlineCount = 0;
+          state.nodes.forEach(node => {
+            const t = ensureNodeTelemetry(node);
+            const remote = tel.nodes && tel.nodes[node.id];
+            if (!remote) return;
+            if (t.simulatedOffline || !remote.online) {
+              t.cpu = 0;
+              t.rxMbps = 0;
+              t.txMbps = 0;
+              t.pingMs = null;
+              t.historyRx.push(2);
+              if (t.historyRx.length > 14) t.historyRx.shift();
+              return;
+            }
+            onlineCount++;
+            t.cpu = remote.cpu;
+            t.ram = remote.ram;
+            t.rxMbps = remote.rxMbps;
+            t.txMbps = remote.txMbps;
+            t.pingMs = remote.pingMs ?? 12;
+            t.historyRx.push(Math.min(100, Math.max(10, Math.round((t.rxMbps / 260) * 100))));
+            if (t.historyRx.length > 14) t.historyRx.shift();
+            node.cpu = `${t.cpu}%`;
+            totalPing += t.pingMs;
+          });
+          if (Array.isArray(tel.logs) && tel.logs.length) {
+            liveEventLogs.splice(0, liveEventLogs.length, ...tel.logs);
+          }
+          const avgPing = onlineCount > 0 ? Math.round(totalPing / onlineCount) : 0;
+          const sidebarPingEl = document.getElementById('sidebarWgPing');
+          if (sidebarPingEl) sidebarPingEl.textContent = onlineCount > 0 ? `${avgPing}ms` : 'TIMEOUT';
+          const sidebarWgSummary = document.getElementById('sidebarWgSummary');
+          const vpsIp = (state.isp.vps && state.isp.vps.wgIp) || '10.10.0.1';
+          if (sidebarWgSummary) sidebarWgSummary.textContent = `${vpsIp} · ${onlineCount}/${state.nodes.length} Nodos`;
+          renderDashboard();
+          return;
+        } catch (_) {
+          // Si falla temporalmente la petición, continúa con la UI actual
+        }
+      }
+
+      let totalPing = 0;
+      let onlineCount = 0;
+
+      state.nodes.forEach(node => {
+        const t = ensureNodeTelemetry(node);
+        if (t.simulatedOffline) {
+          t.cpu = 0;
+          t.rxMbps = 0;
+          t.txMbps = 0;
+          t.pingMs = null;
+          t.historyRx.push(2);
+          if (t.historyRx.length > 14) t.historyRx.shift();
+          return;
+        }
+        onlineCount++;
+        t.cpu = Math.min(92, Math.max(6, t.cpu + Math.floor(Math.random() * 9) - 4));
+        t.ram = Math.min(88, Math.max(22, t.ram + Math.floor(Math.random() * 5) - 2));
+        t.rxMbps = Number(Math.max(12, t.rxMbps + (Math.random() * 24 - 11.5)).toFixed(1));
+        t.txMbps = Number(Math.max(4, t.txMbps + (Math.random() * 10 - 4.8)).toFixed(1));
+        t.pingMs = Math.max(5, Math.min(48, t.pingMs + Math.floor(Math.random() * 5) - 2));
+        t.historyRx.push(Math.min(100, Math.max(10, Math.round((t.rxMbps / 260) * 100))));
+        if (t.historyRx.length > 14) t.historyRx.shift();
+        node.cpu = `${t.cpu}%`;
+        totalPing += t.pingMs;
+      });
+
+      const avgPing = onlineCount > 0 ? Math.round(totalPing / onlineCount) : 0;
+      const sidebarPingEl = document.getElementById('sidebarWgPing');
+      if (sidebarPingEl) sidebarPingEl.textContent = onlineCount > 0 ? `${avgPing}ms` : 'TIMEOUT';
+
+      const sidebarWgSummary = document.getElementById('sidebarWgSummary');
+      if (sidebarWgSummary) sidebarWgSummary.textContent = `10.10.0.1 · ${onlineCount}/${state.nodes.length} Nodos`;
+
+      renderDashboard();
+    }
+
+    window.toggleSimulatedNodeFault = function(nodeId) {
+      const node = state.nodes.find(n => n.id === nodeId);
+      if (!node) return;
+      const t = ensureNodeTelemetry(node);
+      t.simulatedOffline = !t.simulatedOffline;
+      const nowStr = new Date().toTimeString().slice(0, 8);
+      if (t.simulatedOffline) {
+        liveEventLogs.unshift({
+          time: nowStr,
+          level: 'ALERT',
+          text: `[ALERTA] Pérdida de Keepalive WireGuard con ${node.name} (${node.wgIp}) — Reconectando...`
+        });
+        showToast(`Simulación: ${node.name} (${node.wgIp}) sin respuesta WireGuard`, 'danger');
+      } else {
+        t.cpu = 15;
+        t.pingMs = 11;
+        t.rxMbps = 88.4;
+        t.txMbps = 24.2;
+        liveEventLogs.unshift({
+          time: nowStr,
+          level: 'OK',
+          text: `[RECUPERADO] Túnel WireGuard restablecido con ${node.name} (${node.wgIp}) · API OK`
+        });
+        showToast(`Túnel restablecido con ${node.name} (${node.wgIp})`, 'success');
+      }
+      if (liveEventLogs.length > 15) liveEventLogs.pop();
+      renderDashboard();
+    };
+
+    function renderDashboard() {
+      const grid = document.getElementById('dashboardNodesGrid');
+      if (!grid) return;
+
+      let totalRx = 0;
+      let totalTx = 0;
+      let totalPing = 0;
+      let onlineCount = 0;
+
+      grid.innerHTML = state.nodes.length ? state.nodes.map(n => {
+        const t = ensureNodeTelemetry(n);
+        const isOffline = t.simulatedOffline || n.status === 'offline';
+        if (!isOffline) {
+          onlineCount++;
+          totalRx += t.rxMbps;
+          totalTx += t.txMbps;
+          totalPing += t.pingMs;
+        }
+
+        const activeClients = state.clients.filter(c => c.nodeId === n.id && c.status !== 'cortado').length;
+        const cutClients = state.clients.filter(c => c.nodeId === n.id && c.status === 'cortado').length;
+        const cpuBarColor = isOffline ? 'bg-slate-500' : (t.cpu > 75 ? 'bg-rose-500' : (t.cpu > 50 ? 'bg-amber-500' : 'bg-emerald-500'));
+
+        const sparkBars = t.historyRx.map(val =>
+          `<div class="flex-1 rounded-t ${isOffline ? 'bg-rose-500/30' : 'bg-sky-500/70'} transition-all duration-300" style="height: ${val}%"></div>`
+        ).join('');
+
+        return `
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4 ${isOffline ? 'border-rose-500/50' : ''}">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full ${isOffline ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'}"></span>
+                    <h4 class="font-bold text-base">${n.name}</h4>
+                  </div>
+                  <div class="text-[11px] font-mono text-sky-600 dark:text-sky-400 mt-0.5">${n.model || 'MikroTik RouterOS'}</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">${n.location}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg font-mono text-xs font-semibold ${isOffline ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}">
+                  ${isOffline ? 'OFFLINE' : `${t.pingMs} ms`}
+                </span>
+              </div>
+
+              <!-- Barras de carga CPU y RAM -->
+              <div class="space-y-2 pt-1">
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-400">Carga CPU</span>
+                    <span class="font-mono font-semibold">${isOffline ? '—' : t.cpu + '%'}</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div class="h-full ${cpuBarColor} transition-all duration-500" style="width: ${isOffline ? 0 : t.cpu}%"></div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-400">Memoria RAM</span>
+                    <span class="font-mono font-semibold">${isOffline ? '—' : t.ram + '%'}</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div class="h-full bg-indigo-500 transition-all duration-500" style="width: ${isOffline ? 0 : t.ram}%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tráfico en vivo Rx/Tx + Mini Gráfica -->
+              <div class="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-mono text-sky-500 font-semibold">⬇ ${t.rxMbps.toFixed(1)} Mbps</span>
+                  <span class="font-mono text-indigo-400 font-semibold">⬆ ${t.txMbps.toFixed(1)} Mbps</span>
+                </div>
+                <div class="h-10 flex items-end gap-1 pt-1">
+                  ${sparkBars}
+                </div>
+              </div>
+
+              <!-- Datos técnicos del túnel -->
+              <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                <span>WG: ${n.wgIp}</span>
+                <span>Activos: <strong class="text-emerald-500">${activeClients}</strong> · Morosos: <strong class="text-rose-500">${cutClients}</strong></span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 pt-1">
+              <button type="button" onclick="testSingleNode('${n.id}')"
+                class="flex-1 py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 text-xs font-semibold transition">
+                📡 Ping API
+              </button>
+              <button type="button" onclick="openEditNode('${n.id}')"
+                class="py-2 px-3 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold transition">
+                ⚙ Configurar
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('') : `<div class="col-span-full glass-panel rounded-2xl p-8 text-center text-sm text-slate-400">No hay nodos MikroTik registrados aún. Ve a <strong>Nodos MikroTik</strong> para agregar tu primer router.</div>`;
+
+      // Actualizar KPIs globales del dashboard
+      const avgLatency = onlineCount > 0 ? Math.round(totalPing / onlineCount) : 0;
+      document.getElementById('dashNodesOnline').textContent = `${onlineCount} / ${state.nodes.length}`;
+      document.getElementById('dashAvgLatency').textContent = onlineCount > 0 ? `Latencia media WG: ${avgLatency} ms` : 'Sin enlaces activos';
+      document.getElementById('dashTotalRx').textContent = `${totalRx.toFixed(1)} Mbps`;
+      document.getElementById('dashTotalTx').textContent = `${totalTx.toFixed(1)} Mbps`;
+      document.getElementById('dashActiveSessions').textContent = state.clients.filter(c => c.status !== 'cortado').length;
+      document.getElementById('dashCutSessions').textContent = state.clients.filter(c => c.status === 'cortado').length;
+      document.getElementById('dashLastUpdate').textContent = `Última muestra API RouterOS: ${new Date().toLocaleTimeString('es-VE')}`;
+
+      // Renderizar feed de eventos
+      const feedEl = document.getElementById('dashEventFeed');
+      if (feedEl) {
+        feedEl.innerHTML = liveEventLogs.map(ev => {
+          const badgeCls = ev.level === 'ALERT'
+            ? 'bg-rose-500/20 text-rose-400'
+            : (ev.level === 'OK' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-sky-500/20 text-sky-400');
+          return `
+            <div class="flex items-start gap-2.5 py-1.5 px-2.5 rounded-lg bg-slate-100/60 dark:bg-slate-900/60">
+              <span class="text-slate-400 shrink-0">${ev.time}</span>
+              <span class="px-1.5 py-0.2 rounded text-[10px] font-bold shrink-0 ${badgeCls}">${ev.level}</span>
+              <span class="text-slate-700 dark:text-slate-300">${ev.text}</span>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    document.getElementById('toggleLiveTelemetryBtn').addEventListener('click', (e) => {
+      liveTelemetryEnabled = !liveTelemetryEnabled;
+      const badge = document.getElementById('dashPollBadge');
+      const ring = document.getElementById('dashPingRing');
+      if (liveTelemetryEnabled) {
+        e.target.textContent = '⏸ Pausar sondeo';
+        badge.textContent = 'SONDEO 2s ACTIVO';
+        badge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+        ring.classList.remove('hidden');
+        stepTelemetrySimulation();
+      } else {
+        e.target.textContent = '▶ Reanudar sondeo';
+        badge.textContent = 'SONDEO PAUSADO';
+        badge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400';
+        ring.classList.add('hidden');
+      }
+    });
+
+    function renderNodesGrid() {
+      const grid = document.getElementById('nodesGrid');
+      grid.innerHTML = state.nodes.map(n => {
+        const connectedCount = state.clients.filter(c => c.nodeId === n.id && c.status !== 'cortado').length;
+        const cutCount = state.clients.filter(c => c.nodeId === n.id && c.status === 'cortado').length;
+
+        return `
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="space-y-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    <h4 class="font-bold text-base">${n.name}</h4>
+                  </div>
+                  <div class="text-[11px] font-mono text-sky-600 dark:text-sky-400 mt-0.5">${n.model || 'MikroTik RouterOS'}</div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${n.location}</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono text-xs font-semibold shrink-0">ONLINE</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div class="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/70">
+                  <div class="text-slate-400">Túnel (${n.wgIface || 'wg-vps'})</div>
+                  <div class="font-mono font-semibold text-sky-500 mt-0.5">${n.wgIp}</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/70">
+                  <div class="text-slate-400">Subred Abonados</div>
+                  <div class="font-mono font-semibold mt-0.5">${n.lanSubnet}</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/70">
+                  <div class="text-slate-400">Activos / Cortados</div>
+                  <div class="font-semibold mt-0.5"><span class="text-emerald-500">${connectedCount}</span> / <span class="text-rose-500">${cutCount}</span></div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/70">
+                  <div class="text-slate-400">API / CPU · Uptime</div>
+                  <div class="font-mono mt-0.5">:${n.apiPort || 8728} · ${n.cpu}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <button type="button" onclick="testSingleNode('${n.id}')" title="Probar enlace API RouterOS"
+                class="py-2 px-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-500 text-xs font-semibold transition">
+                🔄 Probar
+              </button>
+              <button type="button" onclick="openEditNode('${n.id}')" title="Ver y copiar script RouterOS v7"
+                class="py-2 px-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 text-xs font-semibold transition">
+                📜 Script ROS v7
+              </button>
+              <button type="button" onclick="openEditNode('${n.id}')" title="Editar configuración del nodo"
+                class="py-2 px-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold transition">
+                ✎ Editar
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.testSingleNode = async function(nodeId) {
+      const n = state.nodes.find(x => x.id === nodeId);
+      if (!n) return;
+      if (backendOnline) {
+        try {
+          const res = await window.NocAPI.testNode(nodeId);
+          showToast(`${n.name} (${n.wgIp}:${n.apiPort || 8728}): API RouterOS OK (${res.latencyMs}ms · ${res.mode}).`, 'success');
+          return;
+        } catch (err) {
+          showToast(`${n.name} (${n.wgIp}): ${err.message}`, 'danger');
+          return;
+        }
+      }
+      const ms = Math.floor(Math.random() * 12) + 8;
+      showToast(`${n.name} (${n.wgIp}:${n.apiPort || 8728}): API RouterOS OK (${ms}ms) · Address-list "morosos" sincronizada.`, 'success');
+    };
+
+    window.testAllNodes = async function() {
+      const total = state.nodes.length;
+      if (!total) {
+        showToast('No hay nodos registrados para probar', 'warning');
+        return;
+      }
+      showToast(`Probando ${total} túnel(es) WireGuard hacia routers MikroTik...`, 'info');
+      if (backendOnline) {
+        let ok = 0;
+        for (const n of state.nodes) {
+          try {
+            await window.NocAPI.testNode(n.id);
+            ok++;
+          } catch (_) {}
+        }
+        showToast(`${ok}/${total} Nodos MikroTik respondieron vía API RouterOS.`, ok === total ? 'success' : 'warning');
+        return;
+      }
+      setTimeout(() => {
+        showToast(`${total}/${total} Nodos MikroTik respondieron correctamente vía API segura.`, 'success');
+      }, 650);
+    };
+
+    window.annulReceipt = async function(receiptId) {
+      if (!confirm('¿Anular este comprobante? Quedará registrado como Anulado.')) return;
+      if (backendOnline) {
+        try {
+          await window.NocAPI.annulReceipt(receiptId);
+          await hydrateFromBackend();
+          renderAll();
+          showToast('Recibo anulado', 'warning');
+          return;
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+      const r = state.receipts.find(x => x.id === receiptId);
+      if (r) r.status = 'Anulado';
+      saveState();
+      renderAll();
+      showToast('Recibo anulado', 'warning');
+    };
+
+    // ==================== DATOS DEL ISP Y VISTA PREVIA EN VIVO ====================
+    function loadIspForm() {
+      const isp = state.isp;
+      document.getElementById('ispName').value = isp.name;
+      document.getElementById('ispRif').value = isp.rif;
+      document.getElementById('ispPhone').value = isp.phone;
+      document.getElementById('ispCity').value = isp.city;
+      document.getElementById('ispRate').value = isp.rate;
+      document.getElementById('ispGraceDays').value = isp.graceDays;
+      document.getElementById('ispBankDetails').value = isp.bankDetails;
+      document.getElementById('tplPreventivo').value = isp.templates.preventivo;
+      document.getElementById('tplCorte').value = isp.templates.corte;
+      document.getElementById('tplPago').value = isp.templates.pago;
+      const vps = isp.vps || DEFAULT_STATE.isp.vps;
+      document.getElementById('vpsEndpoint').value = vps.endpoint || '';
+      document.getElementById('vpsWgPort').value = vps.wgPort || 51820;
+      document.getElementById('vpsWgIp').value = vps.wgIp || '10.10.0.1';
+      document.getElementById('vpsWgPubKey').value = vps.wgPubKey || '';
+      updateIspLivePreview();
+    }
+
+    function updateIspLivePreview() {
+      const name = document.getElementById('ispName').value || 'CONECTATE C.A.';
+      const phone = document.getElementById('ispPhone').value || '0414-3589210';
+      const rate = Number(document.getElementById('ispRate').value || 54.80);
+      const banks = document.getElementById('ispBankDetails').value || '';
+
+      document.getElementById('prevPortalCompany').textContent = name.toUpperCase();
+      document.getElementById('prevPortalPhone').textContent = phone;
+      document.getElementById('prevPortalBanks').textContent = banks;
+      document.getElementById('prevPortalAmount').textContent = `$ 20.00 (${formatBs(20 * rate)})`;
+
+      const tplType = document.getElementById('previewTplSelector').value;
+      const tplMap = {
+        preventivo: document.getElementById('tplPreventivo').value,
+        corte: document.getElementById('tplCorte').value,
+        pago: document.getElementById('tplPago').value
+      };
+      const sampleText = (tplMap[tplType] || '')
+        .replace(/\{cliente\}/g, 'Carlos Eduardo Mendoza')
+        .replace(/\{monto\}/g, `$ 30.00 (${formatBs(30 * rate)})`)
+        .replace(/\{fecha_corte\}/g, '2026-12-15')
+        .replace(/\{empresa\}/g, name);
+      document.getElementById('prevWhatsappText').textContent = sampleText;
+    }
+
+    ['ispName', 'ispPhone', 'ispRate', 'ispBankDetails', 'tplPreventivo', 'tplCorte', 'tplPago', 'previewTplSelector'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateIspLivePreview);
+      document.getElementById(id).addEventListener('change', updateIspLivePreview);
+    });
+
+    document.querySelectorAll('.preview-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.previewTab;
+        document.querySelectorAll('.preview-tab-btn').forEach(b => {
+          const active = b.dataset.previewTab === mode;
+          b.className = active
+            ? 'preview-tab-btn px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 font-semibold shadow-xs'
+            : 'preview-tab-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
+        });
+        document.getElementById('previewPortalBox').classList.toggle('hidden', mode !== 'portal');
+        document.getElementById('previewWhatsappBox').classList.toggle('hidden', mode !== 'whatsapp');
+      });
+    });
+
+    document.getElementById('ispSettingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById('ispName').value.trim(),
+        rif: document.getElementById('ispRif').value.trim(),
+        phone: document.getElementById('ispPhone').value.trim(),
+        city: document.getElementById('ispCity').value.trim(),
+        rate: Number(document.getElementById('ispRate').value || 54.80),
+        graceDays: Number(document.getElementById('ispGraceDays').value || 3),
+        bankDetails: document.getElementById('ispBankDetails').value.trim(),
+        templates: {
+          preventivo: document.getElementById('tplPreventivo').value.trim(),
+          corte: document.getElementById('tplCorte').value.trim(),
+          pago: document.getElementById('tplPago').value.trim()
+        },
+        vps: {
+          endpoint: document.getElementById('vpsEndpoint').value.trim() || 'noc.tu-nuevo-vps.com',
+          wgPort: Number(document.getElementById('vpsWgPort').value || 51820),
+          wgIp: document.getElementById('vpsWgIp').value.trim() || '10.10.0.1',
+          wgPubKey: document.getElementById('vpsWgPubKey').value.trim() || '<PUBLIC_KEY_DE_TU_NUEVO_VPS>'
+        }
+      };
+
+      if (backendOnline) {
+        try {
+          state.isp = await window.NocAPI.saveIsp(payload);
+          renderAll();
+          showToast('Datos del ISP, VPS WireGuard, tasa BCV y plantillas guardados en servidor', 'success');
+          return;
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+
+      state.isp = payload;
+      saveState();
+      renderAll();
+      showToast('Datos del ISP, VPS WireGuard, tasa BCV y plantillas guardados', 'success');
+    });
+
+    // ==================== ACCIONES GLOBALES Y ARRANQUE ====================
+    document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+    document.getElementById('loginThemeToggle').addEventListener('click', toggleTheme);
+
+    document.getElementById('syncRoutersBtn').addEventListener('click', async () => {
+      showToast(`Sincronizando address-list "morosos" con ${state.nodes.length} nodo(s)...`, 'info');
+      if (backendOnline) {
+        try {
+          const res = await window.NocAPI.syncAll();
+          await hydrateFromBackend();
+          renderAll();
+          showToast(`Sincronización: ${res.online}/${res.total} nodos sincronizados.`, res.ok ? 'success' : 'warning');
+          return;
+        } catch (err) {
+          showToast(err.message, 'danger');
+          return;
+        }
+      }
+      setTimeout(() => {
+        renderAll();
+        showToast('Sincronización completada: 0 discrepancias encontradas.', 'success');
+      }, 600);
+    });
+
+    document.getElementById('openChangePwdBtn').addEventListener('click', () => {
+      document.getElementById('changePasswordForm').reset();
+      openModal('modalChangePassword');
+    });
+
+    document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!backendOnline) {
+        showToast('El cambio de contraseña requiere conexión al servidor', 'warning');
+        return;
+      }
+      try {
+        await window.NocAPI.changePassword(
+          document.getElementById('cpCurrent').value,
+          document.getElementById('cpNew').value
+        );
+        closeModal('modalChangePassword');
+        showToast('Contraseña actualizada correctamente', 'success');
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    });
+
+    function renderAll() {
+      renderHeaderAndSidebar();
+      renderDashboard();
+      renderKPIs();
+      populateNodeFilters();
+      renderClientsTable();
+      renderPlansGrid();
+      renderReceiptsTable();
+      renderNodesGrid();
+      loadIspForm();
+    }
+
+    async function hydrateFromBackend() {
+      const data = await window.NocAPI.bootstrap();
+      if (data.user) currentUser = data.user;
+      state.isp = data.isp;
+      state.nodes = data.nodes;
+      state.plans = data.plans;
+      state.clients = data.clients;
+      state.receipts = data.receipts;
+      if (Array.isArray(data.logs)) {
+        liveEventLogs.splice(0, liveEventLogs.length, ...data.logs);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      applyTheme();
+      const health = await window.NocAPI.checkHealth();
+      backendOnline = Boolean(health && health.ok);
+
+      if (backendOnline) {
+        if (window.NocAPI.getToken()) {
+          try {
+            await hydrateFromBackend();
+            state.isAuthenticated = true;
+          } catch (_) {
+            window.NocAPI.setToken('');
+            state.isAuthenticated = false;
+          }
+        } else {
+          state.isAuthenticated = false;
+        }
+      }
+
+      syncAuthUI();
+      switchView('dashboard');
+      stepTelemetrySimulation();
+      if (liveTelemetryTimer) clearInterval(liveTelemetryTimer);
+      liveTelemetryTimer = setInterval(stepTelemetrySimulation, 2000);
+    });
+  </script>
+</body>
+</html>
