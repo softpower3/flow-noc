@@ -111,6 +111,9 @@
     updatePlan(id, payload) {
       return request(`/plans/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });
     },
+    deletePlan(id) {
+      return request(`/plans/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
     createClient(payload) {
       return request('/clients', { method: 'POST', body: JSON.stringify(payload) });
     },

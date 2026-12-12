@@ -1053,9 +1053,14 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
               class="w-full px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700/70 text-sm font-mono" />
           </div>
         </div>
-        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-800">
-          <button type="button" onclick="closeModal('modalPlan')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-sm font-medium">Cancelar</button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold">Guardar Plan</button>
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-800">
+          <button type="button" id="deletePlanBtn" class="hidden px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 text-xs font-semibold">
+            Eliminar Plan
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeModal('modalPlan')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-sm font-medium">Cancelar</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold">Guardar Plan</button>
+          </div>
         </div>
       </form>
     </div>
@@ -1496,6 +1501,24 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
           <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold">📥 Importar Secrets</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRMAR ELIMINACIÓN ==================== -->
+  <div id="modalConfirmDelete" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+    <div class="glass-panel w-full max-w-sm rounded-3xl p-6">
+      <div class="flex items-center gap-3 pb-3 border-b border-slate-200/70 dark:border-slate-800">
+        <div class="w-10 h-10 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center text-lg shrink-0">⚠️</div>
+        <div>
+          <h3 class="text-base font-bold" id="confirmDeleteTitle">Confirmar eliminación</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Esta acción no se puede deshacer.</p>
+        </div>
+      </div>
+      <p id="confirmDeleteMessage" class="mt-4 text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 mt-5 pt-3 border-t border-slate-200/70 dark:border-slate-800">
+        <button type="button" onclick="closeModal('modalConfirmDelete')" class="px-4 py-2 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-xs font-medium">Cancelar</button>
+        <button type="button" id="confirmDeleteAcceptBtn" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold">Sí, eliminar por completo</button>
+      </div>
     </div>
   </div>
 
@@ -2267,21 +2290,45 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
       showToast(`Ficha de ${c.name} actualizada`, 'success');
     });
 
-    document.getElementById('cdDeleteBtn').addEventListener('click', async () => {
-      if (!selectedClientId) return;
-      if (backendOnline) {
-        try {
-          await window.NocAPI.deleteClient(selectedClientId);
-        } catch (err) {
-          showToast(err.message, 'danger');
-          return;
-        }
+    let pendingConfirmAction = null;
+    function openConfirmDelete(title, message, onConfirm) {
+      document.getElementById('confirmDeleteTitle').textContent = title;
+      document.getElementById('confirmDeleteMessage').textContent = message;
+      pendingConfirmAction = onConfirm;
+      openModal('modalConfirmDelete');
+    }
+    document.getElementById('confirmDeleteAcceptBtn').addEventListener('click', async () => {
+      if (typeof pendingConfirmAction === 'function') {
+        const fn = pendingConfirmAction;
+        pendingConfirmAction = null;
+        closeModal('modalConfirmDelete');
+        await fn();
       }
-      state.clients = state.clients.filter(x => x.id !== selectedClientId);
-      saveState();
-      closeModal('modalClientDetail');
-      renderAll();
-      showToast('Cliente eliminado del sistema', 'warning');
+    });
+
+    document.getElementById('cdDeleteBtn').addEventListener('click', () => {
+      if (!selectedClientId) return;
+      const c = state.clients.find(x => x.id === selectedClientId);
+      const label = c ? `${c.name} (${c.pppUser || c.ip || 'sin usuario'})` : 'este cliente';
+      openConfirmDelete(
+        'Eliminar cliente por completo',
+        `¿Estás seguro de eliminar por completo a "${label}"? Se borrará del sistema y también se eliminará su PPP Secret / Queue en el MikroTik.`,
+        async () => {
+          if (backendOnline) {
+            try {
+              await window.NocAPI.deleteClient(selectedClientId);
+            } catch (err) {
+              showToast(err.message, 'danger');
+              return;
+            }
+          }
+          state.clients = state.clients.filter(x => x.id !== selectedClientId);
+          saveState();
+          closeModal('modalClientDetail');
+          renderAll();
+          showToast('Cliente eliminado por completo del sistema y del MikroTik', 'warning');
+        }
+      );
     });
 
     document.getElementById('cdPingBtn').addEventListener('click', async () => {
@@ -2439,6 +2486,7 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
       document.getElementById('modalPlanTitle').textContent = 'Nuevo Plan de Servicio';
       document.getElementById('planForm').reset();
       document.getElementById('planId').value = '';
+      document.getElementById('deletePlanBtn').classList.add('hidden');
       openModal('modalPlan');
     });
 
@@ -2452,8 +2500,35 @@ add chain=forward src-address-list=morosos protocol=udp dst-port=!53 action=drop
       document.getElementById('planUp').value = p.up;
       document.getElementById('planPrice').value = p.price;
       document.getElementById('planProfile').value = p.profile;
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      document.getElementById('deletePlanBtn').classList.toggle('hidden', !isAdmin);
       openModal('modalPlan');
     };
+
+    document.getElementById('deletePlanBtn').addEventListener('click', () => {
+      const id = document.getElementById('planId').value;
+      const p = state.plans.find(x => x.id === id);
+      if (!id || !p) return;
+      openConfirmDelete(
+        'Eliminar plan por completo',
+        `¿Estás seguro de eliminar por completo el plan "${p.name}" (${p.profile})? Esta acción no se puede deshacer.`,
+        async () => {
+          if (backendOnline) {
+            try {
+              await window.NocAPI.deletePlan(id);
+            } catch (err) {
+              showToast(err.message, 'danger');
+              return;
+            }
+          }
+          state.plans = state.plans.filter(x => x.id !== id);
+          saveState();
+          closeModal('modalPlan');
+          renderAll();
+          showToast(`Plan "${p.name}" eliminado por completo`, 'warning');
+        }
+      );
+    });
 
     document.getElementById('planForm').addEventListener('submit', async (e) => {
       e.preventDefault();

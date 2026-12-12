@@ -590,6 +590,18 @@ router.put('/plans/:id', requireRole('admin'), (req, res) => {
   res.json(db.prepare('SELECT * FROM plans WHERE id = ?').get(req.params.id));
 });
 
+router.delete('/plans/:id', requireRole('admin'), (req, res) => {
+  const existing = db.prepare('SELECT * FROM plans WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Plan no encontrado' });
+  const assigned = db.prepare('SELECT COUNT(*) AS c FROM clients WHERE plan_id = ?').get(req.params.id).c;
+  if (assigned > 0) {
+    return res.status(400).json({ error: `No se puede eliminar este plan porque tiene ${assigned} cliente(s) asignado(s).` });
+  }
+  db.prepare('DELETE FROM plans WHERE id = ?').run(req.params.id);
+  addEventLog('WARN', `[PLAN] Plan "${existing.name}" (${existing.profile}) eliminado`);
+  res.json({ ok: true });
+});
+
 // ==================== CLIENTES ====================
 router.post('/clients', async (req, res) => {
   const b = req.body || {};
